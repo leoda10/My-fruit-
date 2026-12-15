@@ -9,6 +9,8 @@ export const FOODS = {
   pastelito: { name: 'Pastelito', comida: 15, alegria: 16, limited: true, favorite: true, line: '¡Mi favorito!' },
   caramelo: { name: 'Caramelo', comida: 5, alegria: 8, energia: 10, limited: true, line: '¡Dulcísimo!' },
   helado: { name: 'Helado', comida: 12, alegria: 12, limited: true, line: '¡Brrr, qué frío!' },
+  // especial: no se come de inmediato, abre la cinemática de cumpleaños (pet/Party.js)
+  cumple: { name: 'Cumple', comida: 30, alegria: 45, energia: 5, limited: false, special: true, line: '¡El mejor cumpleaños!' },
 };
 export const START_STOCK = { pan: 3, pastelito: 2, caramelo: 4, helado: 2 };
 const MAX_STOCK = 9;

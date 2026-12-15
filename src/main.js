@@ -8,7 +8,8 @@ import { Brain } from './pet/Brain.js';
 import { Closeup } from './pet/Closeup.js';
 import { Face } from './pet/Face.js';
 import { MagicHand } from './pet/MagicHand.js';
-import { dailyGift, FoodModels } from './pet/foods.js';
+import { dailyGift, FoodModels, FOODS } from './pet/foods.js';
+import { Party } from './pet/Party.js';
 import { Pet } from './pet/Pet.js';
 import { Hud } from './ui/Hud.js';
 import { paintRoom, setBlob } from './world/paint.js';
@@ -75,9 +76,9 @@ async function main() {
   const loader = new GLTFLoader();
   const base = import.meta.env.BASE_URL;
   let done = 0;
-  const load = (name) => loadModel(loader, base + 'models/' + name).then((m) => { hud.progress(++done / 4); return m; });
-  const [roomGltf, petGltf, handGltf, foodsGltf] = await Promise.all(
-    ['room', 'strawberry', 'hand', 'foods'].map((n) => load(n + '.json')));
+  const load = (name) => loadModel(loader, base + 'models/' + name).then((m) => { hud.progress(++done / 5); return m; });
+  const [roomGltf, petGltf, handGltf, foodsGltf, partyGltf] = await Promise.all(
+    ['room', 'strawberry', 'hand', 'foods', 'party'].map((n) => load(n + '.json')));
   createRenderer();
 
   toonify(petGltf.scene, { shadows: false });
@@ -105,7 +106,24 @@ async function main() {
     camera, scene, pet, foods, ctx,
     onChange: (on) => { hud.showCloseup(on); hud.updateTray(); },
   });
-  hud.buildTray(foods.thumbnails(renderer), (id) => { if (closeup.feed(id)) hud.updateTray(); });
+  const party = new Party({
+    gltfScene: partyGltf.scene, scene, camera, pet, room, ctx, camDir: CAM_DIR,
+    onChange: (phase) => {
+      if (phase === 'start') { hud.showCinematic(true); input.enabled = false; }
+      if (phase === 'banner') hud.showBanner(true);
+      if (phase === 'nobanner') hud.showBanner(false);
+      if (phase === 'end') { hud.showCinematic(false); hud.showBanner(false); input.enabled = true; }
+    },
+  });
+  hud.buildTray(foods.thumbnails(renderer), (id) => {
+    if (FOODS[id].special) { // el pastel de cumpleaños abre su cinemática
+      if (closeup.eating) return;
+      closeup.leave();
+      party.start();
+      return;
+    }
+    if (closeup.feed(id)) hud.updateTray();
+  });
 
   room.setBowl(state.bowlFull);
   if (state.durmiendo) {
@@ -114,7 +132,7 @@ async function main() {
     pet.startSleep();
   }
 
-  if (import.meta.env.DEV) window.__game = { pet, room, state, camera, scene, renderer };
+  if (import.meta.env.DEV) window.__game = { pet, room, state, camera, scene, renderer, party, closeup };
 
   // ------------------------------------------------------------ toques
   const holdPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.92);
@@ -273,24 +291,28 @@ async function main() {
     brain.update(dt);
     pet.update(dt, time);
     hand.update(dt, time, handTarget());
+    party.update(dt, time);
     if (room.bounced) { if (room.bounced > 1.5) audio.play('land'); room.bounced = 0; }
     room.update(dt);
     fx.update(dt);
 
     // de noche mientras duerme
     night += ((pet.asleep ? 1 : 0) - night) * Math.min(1, dt * 1.5);
-    hemi.intensity = THREE.MathUtils.lerp(DAY.hemi, NIGHT.hemi, night);
-    sun.intensity = THREE.MathUtils.lerp(DAY.sun, NIGHT.sun, night);
+    // en la fiesta se apagan las luces (solo queda la vela)
+    const dark = party.dark;
+    hemi.intensity = THREE.MathUtils.lerp(DAY.hemi, NIGHT.hemi, night) * (1 - 0.8 * dark);
+    sun.intensity = THREE.MathUtils.lerp(DAY.sun, NIGHT.sun, night) * (1 - 0.95 * dark);
     setBlob(0, pet.pos.x, pet.y, pet.pos.z, 0.36);
     setBlob(1, room.ball.position.x, room.ballY - 0.13, room.ball.position.z, 0.17);
-    room.setNight(night);
-    app.style.setProperty('--night', night.toFixed(3));
+    room.setNight(Math.max(night, dark));
+    app.style.setProperty('--night', Math.max(night, dark).toFixed(3));
 
     // la cámara sigue un poquito a la fresa
     look.lerp(new THREE.Vector3(CENTER.x + pet.pos.x * 0.18, CENTER.y, CENTER.z + pet.pos.z * 0.12), Math.min(1, dt * 2));
     normalCam.copy(look).addScaledVector(CAM_DIR, camDist);
     closeup.update(dt);
     closeup.applyCamera(normalCam, look);
+    party.applyCamera();
 
     renderer.render(scene, camera);
     hud.updateBubble(pet, camera, canvas);

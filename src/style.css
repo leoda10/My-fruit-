@@ -187,3 +187,47 @@ button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .stat.low .bar i { animation: none; }
 }
+
+/* ---------------------------------------------------------------- comida especial (marco dorado) */
+.food.special {
+  background: linear-gradient(160deg, #fff7d1, #ffe08a);
+  border: 3px solid #d9a521;
+  box-shadow: 0 0 0 2px #fff3b8 inset, 0 3px 0 #a87b12, 0 0 12px rgba(255, 205, 60, .75);
+  position: relative;
+  overflow: visible;
+}
+.food.special .nm { color: #7a5200; font-weight: 700; }
+.food.special .ct { background: #d9a521; color: #fff; }
+.food.special::after { /* destello que recorre el marco */
+  content: ''; position: absolute; inset: -3px; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, .85) 50%, transparent 65%) -150% 0 / 250% 100% no-repeat;
+  animation: shine 2.4s ease-in-out infinite;
+}
+@keyframes shine { 0%, 55% { background-position: -150% 0; } 100% { background-position: 150% 0; } }
+
+/* ---------------------------------------------------------------- cinemática */
+#cine { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+#cine i { position: absolute; left: 0; right: 0; height: 0; background: #0d0818; transition: height .7s ease; }
+#cine i:first-child { top: 0; }
+#cine i:last-child { bottom: 0; }
+#app.cinematic #cine { pointer-events: auto; }
+#app.cinematic #cine i { height: 11vh; }
+#app.cinematic .top, #app.cinematic .bottom, #app.cinematic .closeup { opacity: 0; pointer-events: none; }
+.top, .bottom { transition: opacity .5s; }
+
+#banner {
+  position: absolute; left: 0; right: 0; top: max(4px, 5.5vh - .6em); z-index: 6; display: flex; justify-content: center;
+  pointer-events: none; opacity: 0; transform: scale(.4) translateY(-20px);
+  transition: opacity .35s, transform .5s cubic-bezier(.3, 1.6, .5, 1);
+}
+#banner.on { opacity: 1; transform: none; }
+#banner span {
+  font-weight: 700; font-size: clamp(24px, min(5vw, 8vh), 50px); letter-spacing: .02em;
+  color: #ffe27a;
+  -webkit-text-stroke: 2px #7a3d00;
+  text-shadow: 0 4px 0 #a8551b, 0 0 18px rgba(255, 200, 80, .8);
+  animation: wobble 1.2s ease-in-out infinite;
+}
+@keyframes wobble { 0%, 100% { transform: rotate(-2deg) scale(1); } 50% { transform: rotate(2deg) scale(1.05); } }
+
+#app.cinematic #bubble { z-index: 7; }

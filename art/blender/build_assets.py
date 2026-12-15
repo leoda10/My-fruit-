@@ -404,7 +404,8 @@ def build_foods():
     M = {k: mat(k, c) for k, c in {
         "Dough": "#d9a066", "Choco": "#5b3a29", "Wrapper": "#ff9ec4", "Frosting": "#fff0f6",
         "Cherry": "#e8243c", "CandyBlue": "#6fd0ff", "CandyEnd": "#ffd23f", "Bread": "#e3ad62",
-        "Crust": "#c98a3e", "Cone": "#e8b06a", "Mint": "#a8f0c4", "Leaf": "#3fbf5a"}.items()}
+        "Crust": "#c98a3e", "Cone": "#e8b06a", "Mint": "#a8f0c4", "Leaf": "#3fbf5a",
+        "Plate": "#f3e7c9", "Sponge": "#ffc7dc", "Candle": "#7ec8ff"}.items()}
 
     cookie = empty("Food_galleta")
     cyl("CookieBody", 0.08, 0.028, (0, 0, 0.014), M["Dough"], cookie, seg=20, bevel=0.01)
@@ -432,7 +433,94 @@ def build_foods():
     cyl("IceCone", 0.0, 0.11, (0, 0, 0.055), M["Cone"], ice, r2=0.042, seg=12)
     ball("Scoop", 0.05, (0, 0, 0.13), M["Mint"], ice, seg=14, rings=10)
     ball("Drip", 0.012, (0.03, -0.03, 0.105), M["Mint"], ice, scale=(1, 1, 1.6), seg=8, rings=6)
+
+    # pastel de cumpleaños (versión miniatura para la bandeja)
+    mini = empty("Food_cumple")
+    cyl("MiniPlate", 0.085, 0.01, (0, 0, 0.005), M["Plate"], mini, seg=20)
+    cyl("MiniTier1", 0.07, 0.05, (0, 0, 0.035), M["Sponge"], mini, seg=20, bevel=0.006)
+    cyl("MiniCream1", 0.072, 0.012, (0, 0, 0.062), M["Frosting"], mini, seg=20, bevel=0.005)
+    cyl("MiniTier2", 0.046, 0.04, (0, 0, 0.085), M["Sponge"], mini, seg=18, bevel=0.005)
+    cyl("MiniCream2", 0.048, 0.01, (0, 0, 0.106), M["Frosting"], mini, seg=18, bevel=0.004)
+    for i in range(5):
+        a = i / 5 * math.tau
+        ball(f"MiniBerry{i}", 0.011, (math.cos(a) * 0.058, math.sin(a) * 0.058, 0.074), M["Cherry"], mini, seg=8, rings=6)
+    cyl("MiniCandle", 0.006, 0.04, (0, 0, 0.13), M["Candle"], mini, seg=8)
+    ball("MiniFlame", 0.009, (0, 0, 0.158), M["CandyEnd"], mini, scale=(1, 1, 1.6), seg=8, rings=6)
     export("foods")
+
+
+def build_party():
+    """Cinemática de cumpleaños: pastel grande (con decoraciones que se van
+    poniendo una a una), globo y gorrito de fiesta."""
+    reset()
+    M = {k: mat(k, c) for k, c in {
+        "Plate": "#f6ecd2", "PlateRim": "#e7b94a", "Sponge": "#ffc7dc", "Cream": "#fff6fa",
+        "Drip": "#ff8fb8", "Berry": "#e8243c", "BerryLeaf": "#3fbf5a", "Candle": "#7ec8ff",
+        "CandleStripe": "#ffffff", "Wick": "#3a2a2a", "SprA": "#ffd23f", "SprB": "#6fd0ff",
+        "SprC": "#a8f0c4", "SprD": "#c59bff", "BalloonSkin": "#ff5fa2", "String": "#fff6fa",
+        "HatA": "#ff5fa2", "HatB": "#ffd23f", "Pompom": "#ffffff"}.items()}
+
+    cake = empty("Cake")
+    cyl("Plate", 0.27, 0.02, (0, 0, 0.01), M["Plate"], cake, seg=32, bevel=0.008)
+    cyl("PlateRim", 0.275, 0.008, (0, 0, 0.004), M["PlateRim"], cake, seg=32)
+    cyl("Tier1", 0.21, 0.14, (0, 0, 0.09), M["Sponge"], cake, seg=32, bevel=0.02)
+    cyl("Cream1", 0.215, 0.03, (0, 0, 0.165), M["Cream"], cake, seg=32, bevel=0.012)
+    for i in range(14):  # gotas de glaseado
+        a = i / 14 * math.tau
+        ball(f"Drip1_{i}", 0.026, (math.cos(a) * 0.205, math.sin(a) * 0.205, 0.14 - (i % 3) * 0.012),
+             M["Drip"], cake, scale=(1, 1, 1.6), seg=10, rings=7)
+    cyl("Tier2", 0.14, 0.1, (0, 0, 0.23), M["Sponge"], cake, seg=28, bevel=0.016)
+    cyl("Cream2", 0.145, 0.025, (0, 0, 0.285), M["Cream"], cake, seg=28, bevel=0.01)
+    for i in range(10):
+        a = i / 10 * math.tau + 0.2
+        ball(f"Drip2_{i}", 0.02, (math.cos(a) * 0.137, math.sin(a) * 0.137, 0.265 - (i % 2) * 0.012),
+             M["Drip"], cake, scale=(1, 1, 1.6), seg=10, rings=7)
+    # vela con rayitas
+    cyl("Candle", 0.016, 0.11, (0, 0, 0.35), M["Candle"], cake, seg=12)
+    for i in range(3):
+        cyl(f"CandleStripe{i}", 0.0168, 0.012, (0, 0, 0.315 + i * 0.03), M["CandleStripe"], cake, seg=12)
+    cyl("Wick", 0.003, 0.018, (0, 0, 0.414), M["Wick"], cake, seg=6)
+    empty("CandleTop", cake, (0, 0, 0.435))
+
+    # decoraciones (aparecen una a una en la cinemática)
+    n = 0
+    for i in range(6):  # fresitas en el piso de abajo
+        a = i / 6 * math.tau
+        d = empty(f"Deco{n}", cake, (math.cos(a) * 0.178, math.sin(a) * 0.178, 0.19)); n += 1
+        ball("Berry", 0.032, (0, 0, 0.028), M["Berry"], d, scale=(1, 1, 1.15), seg=12, rings=8)
+        cyl("BerryLeaf", 0.026, 0.012, (0, 0, 0.062), M["BerryLeaf"], d, r2=0.006, seg=6)
+    for i in range(6):  # copitos de crema en el piso de arriba
+        a = i / 6 * math.tau + math.pi / 6
+        d = empty(f"Deco{n}", cake, (math.cos(a) * 0.108, math.sin(a) * 0.108, 0.3)); n += 1
+        ball("Swirl", 0.026, (0, 0, 0.014), M["Cream"], d, scale=(1, 1, 0.7), seg=12, rings=8)
+        ball("SwirlTop", 0.016, (0, 0, 0.036), M["Cream"], d, scale=(1, 1, 0.8), seg=10, rings=6)
+    d = empty(f"Deco{n}", cake, (0, 0, 0.3))  # chispitas de colores
+    import random
+    random.seed(7)
+    cols = [M["SprA"], M["SprB"], M["SprC"], M["SprD"]]
+    for i in range(22):
+        a = random.random() * math.tau
+        r = 0.03 + random.random() * 0.08
+        box(f"Sprinkle{i}", (0.022, 0.007, 0.007), (math.cos(a) * r, math.sin(a) * r, 0.002), cols[i % 4], d,
+            rot=(0, 0, random.random() * math.pi))
+
+    # globo: el origen está en el nudo
+    bal = empty("Balloon")
+    ball("BalloonBody", 0.12, (0, 0, 0.15), M["BalloonSkin"], bal, scale=(1, 1, 1.18), seg=20, rings=14)
+    cyl("BalloonKnot", 0.014, 0.025, (0, 0, 0.012), M["BalloonSkin"], bal, r2=0.004, seg=8)
+    cyl("String", 0.003, 0.5, (0, 0, -0.25), M["String"], bal, seg=5)
+
+    # gorrito de fiesta: el origen está en la base
+    hat = empty("PartyHat")
+    bands = 5
+    for i in range(bands):
+        z0, z1 = i / bands * 0.19, (i + 1) / bands * 0.19
+        r0, r1 = 0.08 * (1 - i / bands), 0.08 * (1 - (i + 1) / bands)
+        cyl(f"HatBand{i}", r0, z1 - z0, (0, 0, (z0 + z1) / 2), M["HatA" if i % 2 == 0 else "HatB"], hat,
+            r2=max(r1, 0.0005), seg=18)
+    cyl("HatTrim", 0.086, 0.018, (0, 0, 0.006), M["Pompom"], hat, seg=18, bevel=0.007)
+    ball("Pompom", 0.028, (0, 0, 0.2), M["Pompom"], hat, seg=10, rings=8)
+    export("party")
 
 
 if __name__ == "__main__":
@@ -440,3 +528,4 @@ if __name__ == "__main__":
     build_room()
     build_hand()
     build_foods()
+    build_party()

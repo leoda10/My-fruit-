@@ -154,6 +154,13 @@ export class Pet {
 
   leaveCloseup() { if (this.mode === 'closeup') this.idle(); }
 
+  /** La cinemática de cumpleaños (pet/Party.js) controla la pose con d.anim. */
+  enterParty(heading) {
+    this.set('party', { heading, anim: 'idle' });
+    this.heading = heading;
+    this.y = 0;
+  }
+
   /** Agita los bracitos de contenta un momento (solo en primer plano). */
   joy(sec = 0.6) { if (this.mode === 'closeup') this.d.joy = Math.max(this.d.joy, sec); }
 
@@ -361,6 +368,39 @@ export class Pet {
           d.joy -= dt;
           a.arm = [1.1 + Math.sin(time * 18) * 0.35, 1.1 + Math.cos(time * 18) * 0.35];
           a.sq += Math.abs(Math.sin(time * 12)) * 0.04;
+        }
+        break;
+      }
+      case 'party': {
+        this.heading = d.heading;
+        const an = d.anim;
+        if (an !== 'cheer') this.y = 0;
+        if (an === 'surprised') {
+          a.expr = 'surprised'; a.sq = 0.05; a.arm = [0.9, 0.9];
+        } else if (an === 'decorate') {
+          const w = Math.sin(time * 9);
+          a.expr = 'happy';
+          a.tx = 0.14;
+          a.sq = Math.abs(w) * 0.03;
+          a.arm = [0.5 + Math.max(0, w) * 1.0, 0.5 + Math.max(0, -w) * 1.0];
+          a.armX = [-0.6, -0.6];
+        } else if (an === 'cheer') {
+          const hop = Math.abs(Math.sin(time * 6.5));
+          this.y = hop * 0.13;
+          a.sq = 0.06 - hop * 0.1;
+          a.arm = [1.3 + Math.sin(time * 13) * 0.25, 1.3 - Math.sin(time * 13) * 0.25];
+          a.feet = [hop * 0.5, hop * 0.5];
+          a.expr = 'tickle';
+        } else if (an === 'blow') {
+          a.expr = 'blow'; a.tx = 0.22; a.sq = -0.04 + Math.sin(time * 30) * 0.01;
+        } else if (an === 'eat') {
+          const c = Math.sin(this.t * 8);
+          a.tx = 0.12 + Math.max(0, c) * 0.2;
+          a.expr = c > 0 ? 'eat_open' : 'eat_closed';
+        } else {
+          a.sq = Math.sin(time * 2.6) * 0.025;
+          a.arm = [0.25, 0.25];
+          a.expr = 'happy';
         }
         break;
       }

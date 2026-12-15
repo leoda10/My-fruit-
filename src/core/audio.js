@@ -37,6 +37,19 @@ const SOUNDS = {
   zoom: () => tone(330, 0.25, 'sine', 2.2, 0.05),
   purr: () => tone(140 + Math.random() * 30, 0.18, 'triangle', 1.15, 0.05),
   ui: () => tone(740, 0.06, 'square', 1.2, 0.04),
+  lightsoff: () => { tone(620, 0.12, 'square', 0.8, 0.04); tone(260, 0.5, 'sine', 0.5, 0.06, 0.1); },
+  spark: () => { tone(1800, 0.06, 'square', 0.6, 0.03); tone(900, 0.3, 'sine', 1.6, 0.05, 0.05); },
+  pop: () => tone(520 + Math.random() * 500, 0.08, 'sine', 2.4, 0.06),
+  blow: () => { for (let i = 0; i < 6; i++) tone(180 + Math.random() * 90, 0.08, 'sawtooth', 0.7, 0.02, i * 0.05); },
+  // melodía de fiesta original (no es la canción de cumpleaños)
+  fanfare: () => {
+    const N = { C5: 523, D5: 587, E5: 659, F5: 698, G5: 784, A5: 880, B5: 988, C6: 1047, D6: 1175, E6: 1319 };
+    const song = [['G5', 0, 1], ['C6', 1, 1], ['E6', 2, 1], ['D6', 3, 2], ['C6', 5, 1], ['A5', 6, 1], ['B5', 7, 1],
+      ['C6', 8, 2], ['G5', 10, 1], ['E5', 11, 1], ['F5', 12, 1], ['A5', 13, 1], ['G5', 14, 1], ['E6', 15, 3]];
+    const beat = 0.15;
+    for (const [n, at, len] of song) tone(N[n], beat * len * 0.95, 'square', 1, 0.035, at * beat);
+    [[262, 0], [349, 4], [392, 8], [262, 12]].forEach(([f, at]) => tone(f, beat * 3.6, 'triangle', 1, 0.06, at * beat));
+  },
 };
 
 export const audio = {

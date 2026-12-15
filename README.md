@@ -33,6 +33,8 @@ npm run assets     # regenerar modelos (requiere el módulo bpy de Blender: pip 
 2. ✅ Estilo de portátil 3D: texturas pintadas, sombreado horneado, resolución retro (activable) e interfaz con marcos.
 3. ✅ Mano mágica (guante blanco de caricatura) que aparece para cargar a la fruta.
 4. ✅ Primer plano: tocar a la fruta acerca la cámara a su cara para acariciarla y darle de comer. Repertorio de comidas con existencias y regalo diario.
+   - ✅ Lanzar la pelota con la mano mágica para que la persiga.
+   - ✅ Pastel de cumpleaños especial con cinemática: luces apagadas, vela, gorrito, decoraciones, globos 3D.
 5. ⏳ Repertorio de frutas a partir de los dibujos: elegir fruta y ponerle nombre.
 6. Cinemática de llegada: la fruta llega por correo en una caja.
 7. Minijuegos, monedas y tienda de comida.

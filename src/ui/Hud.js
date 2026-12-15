@@ -14,6 +14,7 @@ const PANELS = {
     title: 'Cómo jugar',
     body: `<ul>
       <li><b>Toca a tu fresa</b> para verla de cerca: desde ahí puedes acariciarla deslizando el dedo y darle comida.</li>
+      <li>El <b>pastel de cumpleaños</b> (marco dorado) es especial: ¡prepara una fiesta sorpresa!</li>
       <li><b>Mantén presionado y arrastra</b> para cargarla. Suéltala en la cama para dormir o en la bañera para un baño.</li>
       <li><b>Toca el plato</b> para servirle comida.</li>
       <li><b>Toca la pelota</b> para patearla, o <b>agárrala y lánzala</b> con un movimiento rápido: ¡irá a buscarla!</li>
@@ -73,6 +74,15 @@ export class Hud {
   closePanel() { this.$('#panel').classList.add('hidden'); }
 
   // ------------------------------------------------------------ primer plano
+  /** Modo película: barras negras arriba y abajo, sin botones. */
+  showCinematic(on) {
+    this.$('#app').classList.toggle('cinematic', on);
+  }
+
+  showBanner(on) {
+    this.$('#banner').classList.toggle('on', on);
+  }
+
   showCloseup(on) {
     this.$('#closeup').classList.toggle('hidden', !on);
     this.$('.bottom').classList.toggle('hidden', on);
@@ -81,7 +91,7 @@ export class Hud {
   buildTray(thumbs, onPick) {
     const tray = this.$('#tray');
     tray.innerHTML = Object.entries(FOODS).map(([id, f]) => `
-      <button class="food" role="listitem" data-id="${id}" aria-label="${f.name}">
+      <button class="food${f.special ? ' special' : ''}" role="listitem" data-id="${id}" aria-label="${f.special ? 'Pastel de cumpleaños (especial)' : f.name}">
         <img src="${thumbs[id]}" alt="">
         <span class="nm">${f.name}</span>
         <b class="ct" id="ct-${id}"></b>
@@ -98,7 +108,7 @@ export class Hud {
       const el = this.$('#ct-' + id);
       if (!el) continue;
       const n = f.limited ? (this.state.comidas?.[id] ?? 0) : null;
-      el.textContent = n === null ? '∞' : '×' + n;
+      el.textContent = f.special ? '★' : n === null ? '∞' : '×' + n;
       el.parentElement.classList.toggle('empty', n === 0);
     }
   }

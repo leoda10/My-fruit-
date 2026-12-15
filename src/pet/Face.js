@@ -57,6 +57,7 @@ const EXPR = {
   surprised(x) { cheeks(x); eyeOpen(x, EYE_L, EYE_Y, 1.2); eyeOpen(x, EYE_R, EYE_Y, 1.2); mouthO(x, 12); },
   sleep(x) { cheeks(x, 0.6); eyeSleep(x, EYE_L, EYE_Y); eyeSleep(x, EYE_R, EYE_Y); mouthO(x, 6); },
   grumpy(x) { cheeks(x, 0.4); brows(x, false); eyeLine(x, EYE_L, EYE_Y); eyeLine(x, EYE_R, EYE_Y); mouthWavy(x); },
+  blow(x) { cheeks(x, 1); eyeHappy(x, EYE_L, EYE_Y); eyeHappy(x, EYE_R, EYE_Y); mouthO(x, 7); },
   eat_open(x) { cheeks(x, 1); eyeHappy(x, EYE_L, EYE_Y); eyeHappy(x, EYE_R, EYE_Y); mouthChomp(x); },
   eat_closed(x) { cheeks(x, 1); eyeHappy(x, EYE_L, EYE_Y); eyeHappy(x, EYE_R, EYE_Y); mouthWavy(x); },
 };
