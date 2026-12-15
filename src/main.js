@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { audio } from './core/audio.js';
 import { Input } from './core/Input.js';
+import { loadModel } from './core/loadModel.js';
 import { loadState, saveState, tick } from './core/state.js';
 import { Brain } from './pet/Brain.js';
 import { Face } from './pet/Face.js';
@@ -16,10 +17,20 @@ const state = loadState();
 const hud = new Hud(state);
 
 // ---------------------------------------------------------------- motor 3D
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+let renderer = null;
+function createRenderer() {
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  } catch (err) {
+    const e = new Error('Este navegador no pudo activar el 3D (WebGL).');
+    e.webgl = true;
+    throw e;
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  new ResizeObserver(resize).observe(canvas);
+}
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
@@ -42,7 +53,7 @@ const look = CENTER.clone();
 
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
-  if (!w || !h) return;
+  if (!w || !h || !renderer) return;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.fov = camera.aspect < 1 ? 40 : 30;
@@ -52,18 +63,14 @@ function resize() {
   const hf = Math.atan(Math.tan(vf) * camera.aspect);
   camDist = (3.3 / Math.sin(Math.min(vf, hf))) * 0.74;
 }
-new ResizeObserver(resize).observe(canvas);
-
 // ---------------------------------------------------------------- carga
 async function main() {
-  const manager = new THREE.LoadingManager();
-  manager.onProgress = (_url, loaded, total) => hud.progress(loaded / total);
-  const loader = new GLTFLoader(manager);
+  const loader = new GLTFLoader();
   const base = import.meta.env.BASE_URL;
-  const [roomGltf, petGltf] = await Promise.all([
-    loader.loadAsync(base + 'models/room.json'),
-    loader.loadAsync(base + 'models/strawberry.json'),
-  ]);
+  let done = 0;
+  const load = (name) => loadModel(loader, base + 'models/' + name).then((m) => { hud.progress(++done / 2); return m; });
+  const [roomGltf, petGltf] = await Promise.all([load('room.json'), load('strawberry.json')]);
+  createRenderer();
 
   toonify(roomGltf.scene, { unlit: ['Glass'] });
   toonify(petGltf.scene);
@@ -214,5 +221,7 @@ async function main() {
 
 main().catch((err) => {
   console.error(err);
-  document.getElementById('loadtxt').textContent = 'No se pudo cargar el juego. Recarga la página.';
+  document.getElementById('loadtxt').textContent = err.webgl
+    ? 'Este navegador no pudo activar los gráficos 3D. Prueba en Safari o Chrome, o abre el enlace en otra pestaña.'
+    : 'No se pudo cargar el juego. Recarga la página.';
 });
