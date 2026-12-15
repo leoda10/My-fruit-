@@ -1,15 +1,17 @@
 import * as THREE from 'three';
 
 // Ratón y pantalla táctil (iPad) con los mismos gestos:
-//   tocar = interactuar · mantener presionado o arrastrar la fresa = cargarla
+//   tocar = interactuar · mantener presionado o arrastrar la fresa o la pelota = agarrarla
+//   (la pelota sale volando en la dirección del gesto al soltarla)
 const HOLD_MS = 220;
 const MOVE_PX = 12;
+const GRABBABLE = ['pet', 'ball'];
 
 export class Input {
   constructor(canvas, camera, handlers) {
     this.canvas = canvas;
     this.camera = camera;
-    // { pickables(), onTap(tag, point), onGrab(), onDrag(ray), onRelease(), closeup(), onStroke(px) }
+    // { pickables(), onTap(tag, point), onGrab(tag), onDrag(ray, tag), onRelease(tag), closeup(), onStroke(px) }
     this.h = handlers;
     this.ray = new THREE.Raycaster();
     this.ndc = new THREE.Vector2();
@@ -46,7 +48,7 @@ export class Input {
     this.canvas.setPointerCapture?.(e.pointerId);
     const hit = this.pick(e);
     this.down = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, hit };
-    if (hit?.tag === 'pet' && !this.h.closeup?.()) {
+    if (GRABBABLE.includes(hit?.tag) && !this.h.closeup?.()) {
       this.timer = setTimeout(() => this.grab(e), HOLD_MS);
     }
   }
@@ -54,10 +56,11 @@ export class Input {
   grab(e) {
     clearTimeout(this.timer);
     if (!this.down || this.grabbing) return;
-    if (this.h.onGrab()) {
-      this.grabbing = true;
+    const tag = this.down.hit.tag;
+    if (this.h.onGrab(tag)) {
+      this.grabbing = tag;
       this.canvas.style.cursor = 'grabbing';
-      this.h.onDrag(this.cast(e));
+      this.h.onDrag(this.cast(e), tag);
     }
   }
 
@@ -65,7 +68,7 @@ export class Input {
     if (!this.down) {
       if (e.pointerType === 'mouse' && this.enabled) {
         const hit = this.pick(e);
-        this.canvas.style.cursor = hit?.tag === 'pet' ? 'grab' : hit && hit.tag !== 'floor' ? 'pointer' : 'default';
+        this.canvas.style.cursor = GRABBABLE.includes(hit?.tag) ? 'grab' : hit && hit.tag !== 'floor' ? 'pointer' : 'default';
       }
       return;
     }
@@ -77,15 +80,15 @@ export class Input {
       this.down.ly = e.clientY;
       return;
     }
-    if (!this.grabbing && this.down.hit?.tag === 'pet' && moved > MOVE_PX) this.grab(e);
-    if (this.grabbing) this.h.onDrag(this.cast(e));
+    if (!this.grabbing && GRABBABLE.includes(this.down.hit?.tag) && moved > MOVE_PX) this.grab(e);
+    if (this.grabbing) this.h.onDrag(this.cast(e), this.grabbing);
   }
 
   onUp(e, cancelled = false) {
     if (!this.down || e.pointerId !== this.down.id) return;
     clearTimeout(this.timer);
     const moved = Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y);
-    if (this.grabbing) this.h.onRelease();
+    if (this.grabbing) this.h.onRelease(this.grabbing);
     else if (!cancelled && moved < MOVE_PX && this.down.hit) this.h.onTap(this.down.hit.tag, this.down.hit.point);
     this.down = null;
     this.grabbing = false;

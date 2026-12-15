@@ -92,6 +92,13 @@ export class Pet {
 
   chaseBall(kicks = 3) { this.set('chase', { left: kicks, pause: 0, stuck: 0 }); }
 
+  /** Mira la pelota que sostienes, emocionada, esperando el lanzamiento. */
+  watchBall() {
+    if (this.asleep || !['idle', 'walk', 'react', 'chase'].includes(this.mode)) return false;
+    this.set('watch');
+    return true;
+  }
+
   hopTo(to, next, h = 0.45, dur = 0.55) {
     this.ctx.audio.play('hop');
     this.faceToward(to);
@@ -258,8 +265,9 @@ export class Pet {
         const b = room.ball.position;
         const dx = b.x - this.pos.x, dz = b.z - this.pos.z;
         a.expr = 'happy';
+        if (room.ballHeld) { this.set('watch'); break; }
         if (d.pause > 0) { d.pause -= dt; a.sq = Math.sin(time * 6) * 0.03; break; }
-        if (Math.hypot(dx, dz) < 0.4) {
+        if (Math.hypot(dx, dz) < 0.4 && room.ballLanded) {
           this.faceToward(b);
           room.kickBall(dx + (Math.random() - 0.5) * 0.9, dz + (Math.random() - 0.5) * 0.9, 2.2 + Math.random());
           audio.play('kick');
@@ -270,8 +278,12 @@ export class Pet {
           d.left--;
           d.pause = 0.6;
           if (d.left <= 0) { this.ctx.say('¡Qué divertido!'); this.express('tickle', 1.2); this.idle(); }
+        } else if (Math.hypot(dx, dz) < 0.4) {
+          this.faceToward(b); // la pelota todavía está en el aire: la espera
+          a.sq = Math.sin(time * 10) * 0.04;
+          a.arm = [1.2, 1.2];
         } else {
-          this.step(b, 1.1, dt, a);
+          this.step(b, room.ballLanded ? 1.1 : 1.35, dt, a);
           if (d.stuck > 3 || this.t > 15) this.idle();
         }
         break;
@@ -350,6 +362,19 @@ export class Pet {
           a.arm = [1.1 + Math.sin(time * 18) * 0.35, 1.1 + Math.cos(time * 18) * 0.35];
           a.sq += Math.abs(Math.sin(time * 12)) * 0.04;
         }
+        break;
+      }
+      case 'watch': {
+        const b = room.ball.position;
+        this.faceToward(b);
+        a.expr = 'happy';
+        // da saltitos de emoción y levanta los bracitos
+        const hop = Math.abs(Math.sin(time * 7));
+        this.y = hop * 0.06;
+        a.sq = -hop * 0.06 + 0.03;
+        a.arm = [1.0 + hop * 0.4, 1.0 + hop * 0.4];
+        a.feet = [hop * 0.4, hop * 0.4];
+        if (!room.ballHeld) { this.y = 0; this.idle(); }
         break;
       }
       case 'react': {

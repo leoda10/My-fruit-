@@ -118,18 +118,55 @@ async function main() {
 
   // ------------------------------------------------------------ toques
   const holdPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.92);
+  const BALL_HOLD_Y = 0.75;
+  const ballPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -BALL_HOLD_Y);
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  let heldBall = false;
+  const ballTop = new THREE.Vector3();
+  // la mano sujeta la corona de la fresa o la parte de arriba de la pelota
+  const handTarget = () => heldBall
+    ? ballTop.copy(room.ball.position).add(new THREE.Vector3(0, 0.19, 0))
+    : pet.crown.getWorldPosition(crownPos);
   const hit = new THREE.Vector3();
   const input = new Input(canvas, camera, {
     pickables: () => [petRoot, ...room.pickables],
     closeup: () => closeup.active,
     onStroke: (px) => closeup.stroke(px),
-    onGrab: () => {
-      if (closeup.active || !pet.grab()) return false;
+    onGrab: (tag) => {
+      if (closeup.active) return false;
+      if (tag === 'ball') {
+        room.holdBall();
+        heldBall = true;
+        hand.grab(handTarget());
+        audio.play('magic');
+        if (state.energia > 15) pet.watchBall();
+        return true;
+      }
+      if (!pet.grab()) return false;
       hand.grab(pet.crown.getWorldPosition(crownPos));
       return true;
     },
-    onDrag: (ray) => { if (ray.ray.intersectPlane(holdPlane, hit)) pet.dragTo(hit.x, hit.z); },
-    onRelease: () => { pet.release(); hand.release(); },
+    onDrag: (ray, tag) => {
+      if (tag === 'ball') {
+        if (ray.ray.intersectPlane(ballPlane, hit)) room.dragBall(hit.x, BALL_HOLD_Y, hit.z, clock.elapsedTime);
+      } else if (ray.ray.intersectPlane(holdPlane, hit)) pet.dragTo(hit.x, hit.z);
+    },
+    onRelease: (tag) => {
+      hand.release();
+      if (tag !== 'ball') { pet.release(); return; }
+      heldBall = false;
+      const speed = room.throwBall(clock.elapsedTime);
+      audio.play(speed > 1.5 ? 'kick' : 'unmagic');
+      if (speed > 1.5) {
+        const b = room.ball.position;
+        fx.emit('star', b.clone(), 5, { size: 0.09, spread: 0.15, vy: 0.6, vx: 1, g: 2 });
+      }
+      // la fresa sale corriendo detrás (si tiene energía y no está ocupada en otra cosa)
+      if (!pet.asleep && state.energia > 15 && (pet.mode === 'watch' || !pet.busy)) {
+        pet.chaseBall(speed > 1.5 ? 3 : 2);
+        if (speed > 4) say(pick(['¡Voy!', '¡La atrapo!', '¡Wiii!']), 1.2);
+      } else if (pet.mode === 'watch') pet.idle();
+    },
     onTap: (tag, point) => {
       if (closeup.active) { if (tag === 'pet') closeup.boop(); return; }
       switch (tag) {
@@ -235,7 +272,8 @@ async function main() {
     tick(state, dt / 60, pet.asleep);
     brain.update(dt);
     pet.update(dt, time);
-    hand.update(dt, time, pet.crown.getWorldPosition(crownPos));
+    hand.update(dt, time, handTarget());
+    if (room.bounced) { if (room.bounced > 1.5) audio.play('land'); room.bounced = 0; }
     room.update(dt);
     fx.update(dt);
 
@@ -244,7 +282,7 @@ async function main() {
     hemi.intensity = THREE.MathUtils.lerp(DAY.hemi, NIGHT.hemi, night);
     sun.intensity = THREE.MathUtils.lerp(DAY.sun, NIGHT.sun, night);
     setBlob(0, pet.pos.x, pet.y, pet.pos.z, 0.36);
-    setBlob(1, room.ball.position.x, 0, room.ball.position.z, 0.17);
+    setBlob(1, room.ball.position.x, room.ballY - 0.13, room.ball.position.z, 0.17);
     room.setNight(night);
     app.style.setProperty('--night', night.toFixed(3));
 

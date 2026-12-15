@@ -16,7 +16,8 @@ const PANELS = {
       <li><b>Toca a tu fresa</b> para verla de cerca: desde ahí puedes acariciarla deslizando el dedo y darle comida.</li>
       <li><b>Mantén presionado y arrastra</b> para cargarla. Suéltala en la cama para dormir o en la bañera para un baño.</li>
       <li><b>Toca el plato</b> para servirle comida.</li>
-      <li><b>Toca la pelota</b> para jugar, y el <b>suelo</b> para que camine ahí.</li>
+      <li><b>Toca la pelota</b> para patearla, o <b>agárrala y lánzala</b> con un movimiento rápido: ¡irá a buscarla!</li>
+      <li>Toca el <b>suelo</b> para que camine ahí.</li>
       <li>Toca la cama o la bañera y ella irá sola.</li>
     </ul>
     <p>Sus necesidades bajan con el tiempo, también cuando la página está cerrada.</p>`,
