@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Mi Frutita</title>
+  <meta name="claude:search" content="Juego 3D de mascota virtual: una fresa con cara vive en su casita de juguete y tú la cuidas. Puedes tocarla, cargarla y soltarla en la cama o la bañera, servirle comida y jugar a la pelota. Tiene estilo de consola portátil, con muebles 3D de pocos polígonos y sombreado de caricatura. Se parece a los juegos de mascotas virtuales y de casitas.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="game" aria-label="La casa de tu fresa en 3D"></canvas>
+
+    <div class="top">
+      <div class="who">
+        <input id="name" maxlength="14" aria-label="Nombre de tu fruta" autocomplete="off">
+        <span id="day"></span>
+      </div>
+      <div class="stats" id="stats"></div>
+    </div>
+
+    <div id="bubble" role="status"></div>
+
+    <nav class="bottom">
+      <button id="b-games"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="11" rx="5"/><path d="M8 10v4M6 12h4M15.5 11.5h.01M17.5 13.5h.01"/></svg><span>Minijuegos</span></button>
+      <button id="b-help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/></svg><span>Cómo jugar</span></button>
+      <button id="b-sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg><span>Sonido</span></button>
+    </nav>
+
+    <div id="title" class="overlay">
+      <div class="title-card">
+        <h1>Mi Frutita</h1>
+        <p class="sub">Cuida a tu fresa en su casita</p>
+        <button id="b-start" disabled>Jugar</button>
+        <p id="loadtxt">Cargando… 0%</p>
+      </div>
+    </div>
+
+    <div id="panel" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="p-title">
+      <div class="card">
+        <h2 id="p-title"></h2>
+        <div id="p-body"></div>
+        <button id="p-close">Cerrar</button>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

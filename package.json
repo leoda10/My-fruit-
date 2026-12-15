@@ -1,0 +1,29 @@
+{
+  "name": "mi-frutita",
+  "version": "1.0.0",
+  "description": "Juego original de mascota virtual en 3D, con estética de consola portátil: cuidas a una fresa que vive en su casa. Puedes cargarla, interactuar con ella y jugar minijuegos.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "assets": "python3 art/blender/build_assets.py"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/leoda10/my-fruit-.git"
+  },
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/leoda10/my-fruit-/issues"
+  },
+  "homepage": "https://github.com/leoda10/my-fruit-#readme",
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^6.4.6"
+  },
+  "private": true,
+  "type": "module"
+}

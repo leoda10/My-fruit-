@@ -1,0 +1,218 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { audio } from './core/audio.js';
+import { Input } from './core/Input.js';
+import { loadState, saveState, tick } from './core/state.js';
+import { Brain } from './pet/Brain.js';
+import { Face } from './pet/Face.js';
+import { Pet } from './pet/Pet.js';
+import { Hud } from './ui/Hud.js';
+import { Particles } from './world/Particles.js';
+import { Room } from './world/Room.js';
+import { addOutlines, toonify } from './world/toon.js';
+
+const canvas = document.getElementById('game');
+const state = loadState();
+const hud = new Hud(state);
+
+// ---------------------------------------------------------------- motor 3D
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0xffd6c4, 1.5);
+const sun = new THREE.DirectionalLight(0xfff2dc, 2.2);
+sun.position.set(2.5, 5, 3.5);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -3.5, right: 3.5, top: 3.5, bottom: -3.5, near: 1, far: 15 });
+sun.shadow.bias = -0.0015;
+sun.shadow.normalBias = 0.02;
+scene.add(hemi, sun);
+
+// ---------------------------------------------------------------- cámara
+const CENTER = new THREE.Vector3(0.05, 0.75, 0);
+const CAM_DIR = new THREE.Vector3(0.5, 0.62, 1).normalize();
+let camDist = 10;
+const look = CENTER.clone();
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.fov = camera.aspect < 1 ? 40 : 30;
+  camera.updateProjectionMatrix();
+  // alejar la cámara lo justo para que el cuarto entero quepa
+  const vf = THREE.MathUtils.degToRad(camera.fov / 2);
+  const hf = Math.atan(Math.tan(vf) * camera.aspect);
+  camDist = (3.3 / Math.sin(Math.min(vf, hf))) * 0.74;
+}
+new ResizeObserver(resize).observe(canvas);
+
+// ---------------------------------------------------------------- carga
+async function main() {
+  const manager = new THREE.LoadingManager();
+  manager.onProgress = (_url, loaded, total) => hud.progress(loaded / total);
+  const loader = new GLTFLoader(manager);
+  const base = import.meta.env.BASE_URL;
+  const [roomGltf, petGltf] = await Promise.all([
+    loader.loadAsync(base + 'models/room.glb'),
+    loader.loadAsync(base + 'models/strawberry.glb'),
+  ]);
+
+  toonify(roomGltf.scene, { unlit: ['Glass'] });
+  toonify(petGltf.scene);
+  const room = new Room(roomGltf.scene, scene);
+  scene.add(petGltf.scene);
+  const petRoot = petGltf.scene.getObjectByName('Pet');
+  const outlined = [];
+  petRoot.traverse((o) => { if (o.isMesh && /^(Body|Leaf|Stem|FootMesh|ArmMesh)/.test(o.name)) outlined.push(o); });
+  addOutlines(outlined);
+  petRoot.getObjectByName('Seeds').castShadow = false;
+  const face = new Face(petRoot.getObjectByName('Face'));
+
+  const fx = new Particles(scene);
+  const say = (t, s) => hud.say(t, s);
+  const ctx = { room, fx, audio, state, say };
+  const pet = new Pet(petRoot, face, ctx);
+  const brain = new Brain(pet, ctx);
+
+  room.setBowl(state.bowlFull);
+  if (state.durmiendo) {
+    pet.pos.copy(room.spots.bedCenter).setY(0);
+    pet.y = room.spots.bedCenter.y;
+    pet.startSleep();
+  }
+
+  if (import.meta.env.DEV) window.__game = { pet, room, state, camera, scene, renderer };
+
+  // ------------------------------------------------------------ toques
+  const holdPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.92);
+  const hit = new THREE.Vector3();
+  const input = new Input(canvas, camera, {
+    pickables: () => [petRoot, ...room.pickables],
+    onGrab: () => pet.grab(),
+    onDrag: (ray) => { if (ray.ray.intersectPlane(holdPlane, hit)) pet.dragTo(hit.x, hit.z); },
+    onRelease: () => pet.release(),
+    onTap: (tag, point) => {
+      switch (tag) {
+        case 'pet': pet.tickle(); break;
+        case 'bowl':
+          if (!room.bowlFull) {
+            room.setBowl(true);
+            audio.play('serve');
+            fx.emit('star', room.spots.bowlCenter.clone().setY(0.3), 5, { size: 0.1, spread: 0.3, vy: 0.8 });
+            say('¡Comida servida!');
+          }
+          if (pet.asleep) break;
+          if (!pet.busy && state.comida < 90) pet.goEat();
+          else if (state.comida >= 90) say('¡Ahora no tengo hambre!');
+          break;
+        case 'tub':
+          if (pet.asleep) { say('Zzz…'); break; }
+          if (pet.busy) break;
+          if (state.limpio > 95) say('¡Ya estoy limpia!'); else pet.goBath();
+          break;
+        case 'bed':
+          if (pet.busy) break;
+          if (state.energia < 85) pet.goSleep(); else say('Todavía no tengo sueño');
+          break;
+        case 'ball': {
+          const b = room.ball.position;
+          room.kickBall(b.x - pet.pos.x + (Math.random() - 0.5), b.z - pet.pos.z + (Math.random() - 0.5), 2.5);
+          audio.play('kick');
+          if (!pet.busy && state.energia > 15) pet.chaseBall(2);
+          break;
+        }
+        case 'floor':
+          if (pet.busy) break;
+          {
+            const t = room.nearestFree(point);
+            fx.emit('puff', t.clone().setY(0.05), 4, { size: 0.08, spread: 0.1, vy: 0.2, vx: 0.5, life: 0.5 });
+            pet.walkTo(t, () => pet.idle(), 0.9);
+          }
+          break;
+      }
+    },
+  });
+  input.enabled = false;
+
+  // ------------------------------------------------------------ botones
+  const soundBtn = document.getElementById('b-sound');
+  soundBtn.addEventListener('click', () => {
+    const on = audio.toggle();
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sonido' : 'Sin sonido';
+    audio.play('ui');
+  });
+  document.getElementById('b-help').addEventListener('click', () => { audio.play('ui'); hud.openPanel('help'); });
+  document.getElementById('b-games').addEventListener('click', () => { audio.play('ui'); hud.openPanel('games'); });
+
+  const startBtn = document.getElementById('b-start');
+  startBtn.disabled = false;
+  startBtn.addEventListener('click', () => {
+    audio.unlock();
+    audio.play('happy');
+    document.getElementById('title').classList.add('hidden');
+    input.enabled = true;
+    if (state.awayMinutes > 30) say('¡Te extrañé!', 3);
+    else say(`¡Hola! Soy ${state.nombre}`, 2.5);
+  });
+
+  // ------------------------------------------------------------ guardado
+  const persist = () => { state.durmiendo = pet.asleep; state.bowlFull = room.bowlFull; saveState(state); };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) persist();
+    else {
+      const min = Math.min((Date.now() - state.last) / 60000, 480);
+      if (min > 0.1) tick(state, min, pet.asleep);
+      clock.getDelta();
+    }
+  });
+  window.addEventListener('pagehide', persist);
+
+  // ------------------------------------------------------------ bucle
+  const clock = new THREE.Clock();
+  let time = 0, uiT = 0, saveT = 0, night = pet.asleep ? 1 : 0;
+  const app = document.getElementById('app');
+  resize();
+
+  renderer.setAnimationLoop(() => {
+    const dt = Math.min(clock.getDelta(), 0.05);
+    time += dt;
+    tick(state, dt / 60, pet.asleep);
+    brain.update(dt);
+    pet.update(dt, time);
+    room.update(dt);
+    fx.update(dt);
+
+    // de noche mientras duerme
+    night += ((pet.asleep ? 1 : 0) - night) * Math.min(1, dt * 1.5);
+    hemi.intensity = THREE.MathUtils.lerp(1.5, 0.55, night);
+    sun.intensity = THREE.MathUtils.lerp(2.2, 0.35, night);
+    room.setNight(night);
+    app.style.setProperty('--night', night.toFixed(3));
+
+    // la cámara sigue un poquito a la fresa
+    look.lerp(new THREE.Vector3(CENTER.x + pet.pos.x * 0.18, CENTER.y, CENTER.z + pet.pos.z * 0.12), Math.min(1, dt * 2));
+    camera.position.copy(look).addScaledVector(CAM_DIR, camDist);
+    camera.lookAt(look);
+
+    renderer.render(scene, camera);
+    hud.updateBubble(pet, camera, canvas);
+    uiT += dt;
+    if (uiT > 0.25) { uiT = 0; hud.updateStats(); }
+    saveT += dt;
+    if (saveT > 5) { saveT = 0; persist(); }
+  });
+}
+
+main().catch((err) => {
+  console.error(err);
+  document.getElementById('loadtxt').textContent = 'No se pudo cargar el juego. Recarga la página.';
+});
