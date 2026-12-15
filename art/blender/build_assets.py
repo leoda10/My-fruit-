@@ -285,8 +285,7 @@ def build_room():
 
     # ventana con cortinas y una colina afuera
     win = empty("Window", room, (-0.4, 1.99, 1.45))
-    box("Sky", (1.1, 0.02, 0.85), (0, 0.02, 0), M["glass"], win)
-    cyl("Hillside", 0.5, 0.02, (0.15, 0.01, -0.42), M["hill"], win, seg=24, rot=(math.pi / 2, 0, 0))
+    box("Sky", (1.1, 0.01, 0.85), (0, 0.0, 0), M["glass"], win)  # paisaje pintado (Glass)
     for nm, sz, loc in (("FrameT", (1.24, 0.08, 0.07), (0, -0.02, 0.46)),
                         ("FrameB", (1.3, 0.14, 0.07), (0, -0.05, -0.46)),
                         ("FrameL", (0.07, 0.08, 0.92), (-0.585, -0.02, 0)),
@@ -306,9 +305,7 @@ def build_room():
     # cuadro sobre la cama
     pic = empty("PictureFrame", room, (-1.75, 1.98, 1.5))
     box("PicFrame", (0.6, 0.04, 0.48), (0, 0, 0), M["trim"], pic, bevel=0.015)
-    box("PicArt", (0.5, 0.02, 0.38), (0, -0.02, 0), M["pic"], pic)
-    ball("PicSun", 0.06, (0.12, -0.035, 0.07), M["gold"], pic, scale=(1, 0.2, 1))
-    cyl("PicHill", 0.2, 0.02, (-0.06, -0.035, -0.17), M["hill"], pic, seg=20, rot=(math.pi / 2, 0, 0))
+    box("PicArt", (0.5, 0.02, 0.38), (0, -0.02, 0), M["pic"], pic)  # cuadro pintado (Picture)
 
     # alfombra
     cyl("Rug", 1.15, 0.02, (0.25, 0.05, 0.01), M["rug2"], room, seg=40)
@@ -373,32 +370,73 @@ def build_room():
 
 # ---------------------------------------------------------------- la mano mágica
 def build_hand():
-    """Mano brillante que baja de un anillo de luz para cargar a la fruta.
+    """Guante blanco de caricatura que flota para cargar a la fruta.
     Origen en la palma; los dedos apuntan al frente (-Y) y se cierran hacia abajo
-    girando sus pivotes (Finger0..3, FingerTip0..3, Thumb, ThumbTip)."""
+    girando sus pivotes (Finger0..2, FingerTip0..2, Thumb, ThumbTip)."""
     reset()
-    skin, cuff = mat("HandGlow", "#f6eeff", 0.5), mat("HandCuff", "#b79cff", 0.5)
-    portal = mat("Portal", "#ffc8f0", 0.3)
+    glove, stitch = mat("Glove", "#ffffff", 0.6), mat("Stitch", "#4a4458")
+    inside = mat("GloveInside", "#d9d6e8")
     root = empty("MagicHand")
-    ball("Palm", 1, (0, 0, 0), skin, root, scale=(0.1, 0.09, 0.045), seg=18, rings=12)
-    tilt = math.radians(-25)
-    cyl("Forearm", 0.052, 0.3, (0, 0.07, 0.16), skin, root, r2=0.06, seg=16, rot=(tilt, 0, 0))
-    cyl("Cuff", 0.068, 0.06, (0, 0.035, 0.07), cuff, root, seg=16, rot=(tilt, 0, 0), bevel=0.01)
-    cyl("Portal", 0.12, 0.016, (0, 0.135, 0.3), portal, root, seg=24, rot=(tilt, 0, 0))
-    for i, x in enumerate((-0.066, -0.022, 0.022, 0.066)):
-        length = 0.04 if i in (0, 3) else 0.046
-        k = empty(f"Finger{i}", root, (x, -0.075, -0.005))
-        ball(f"FingerA{i}", 1, (0, -length * 0.8, 0), skin, k, scale=(0.022, length, 0.022), seg=10, rings=8)
-        tip = empty(f"FingerTip{i}", k, (0, -length * 1.6, 0))
-        ball(f"FingerB{i}", 1, (0, -0.026, 0), skin, tip, scale=(0.02, 0.034, 0.02), seg=10, rings=8)
-    th = empty("Thumb", root, (0.0, 0.07, -0.01))
-    ball("ThumbA", 1, (0, 0.035, 0), skin, th, scale=(0.026, 0.045, 0.024), seg=10, rings=8)
-    tt = empty("ThumbTip", th, (0, 0.07, 0))
-    ball("ThumbB", 1, (0, 0.025, 0), skin, tt, scale=(0.022, 0.032, 0.022), seg=10, rings=8)
+    ball("Palm", 1, (0, 0, 0), glove, root, scale=(0.105, 0.1, 0.055), seg=20, rings=12)
+    for i, x in enumerate((-0.034, 0.0, 0.034)):  # las tres costuras del dorso
+        box(f"Stitch{i}", (0.009, 0.07, 0.008), (x, 0.005, 0.053), stitch, root, bevel=0.003)
+    tilt = math.radians(-50)
+    cyl("Wrist", 0.062, 0.07, (0, 0.075, 0.03), glove, root, seg=18, rot=(tilt, 0, 0))
+    cyl("Cuff", 0.082, 0.06, (0, 0.115, 0.065), glove, root, r2=0.088, seg=20, rot=(tilt, 0, 0), bevel=0.02)
+    cyl("CuffHole", 0.066, 0.01, (0, 0.139, 0.086), inside, root, seg=20, rot=(tilt, 0, 0))
+    for i, x in enumerate((-0.058, 0.0, 0.058)):
+        k = empty(f"Finger{i}", root, (x, -0.08, 0))
+        ball(f"FingerA{i}", 1, (0, -0.042, 0), glove, k, scale=(0.034, 0.055, 0.034), seg=12, rings=8)
+        tip = empty(f"FingerTip{i}", k, (0, -0.085, 0))
+        ball(f"FingerB{i}", 1, (0, -0.03, 0), glove, tip, scale=(0.032, 0.044, 0.032), seg=12, rings=8)
+    th = empty("Thumb", root, (0.0, 0.075, -0.015))
+    ball("ThumbA", 1, (0, 0.04, 0), glove, th, scale=(0.036, 0.05, 0.034), seg=12, rings=8)
+    tt = empty("ThumbTip", th, (0, 0.08, 0))
+    ball("ThumbB", 1, (0, 0.028, 0), glove, tt, scale=(0.032, 0.038, 0.03), seg=12, rings=8)
     export("hand")
+
+
+# ---------------------------------------------------------------- comidas
+def build_foods():
+    """Repertorio de comidas. Cada una es un objeto raíz Food_<id> en el origen,
+    apoyado en Z=0 y de unos 15 cm."""
+    reset()
+    M = {k: mat(k, c) for k, c in {
+        "Dough": "#d9a066", "Choco": "#5b3a29", "Wrapper": "#ff9ec4", "Frosting": "#fff0f6",
+        "Cherry": "#e8243c", "CandyBlue": "#6fd0ff", "CandyEnd": "#ffd23f", "Bread": "#e3ad62",
+        "Crust": "#c98a3e", "Cone": "#e8b06a", "Mint": "#a8f0c4", "Leaf": "#3fbf5a"}.items()}
+
+    cookie = empty("Food_galleta")
+    cyl("CookieBody", 0.08, 0.028, (0, 0, 0.014), M["Dough"], cookie, seg=20, bevel=0.01)
+    for i, (x, y) in enumerate(((0.03, 0.02), (-0.035, 0.01), (0.0, -0.04), (-0.01, 0.045), (0.045, -0.025))):
+        ball(f"Chip{i}", 0.012, (x, y, 0.03), M["Choco"], cookie, scale=(1, 1, 0.6), seg=8, rings=5)
+
+    cup = empty("Food_pastelito")
+    cyl("CupBase", 0.05, 0.065, (0, 0, 0.0325), M["Wrapper"], cup, r2=0.068, seg=14)
+    for i, (z, r) in enumerate(((0.085, 0.07), (0.12, 0.052), (0.148, 0.032))):
+        ball(f"Swirl{i}", r, (0, 0, z), M["Frosting"], cup, scale=(1, 1, 0.6), seg=14, rings=8)
+    ball("CupCherry", 0.02, (0, 0, 0.18), M["Cherry"], cup, seg=10, rings=7)
+
+    candy = empty("Food_caramelo")
+    ball("CandyBall", 0.045, (0, 0, 0.045), M["CandyBlue"], candy, seg=14, rings=10)
+    for sx in (-1, 1):
+        cyl(f"CandyEnd{sx}", 0.0, 0.05, (0.065 * sx, 0, 0.045), M["CandyEnd"], candy, r2=0.035, seg=10,
+            rot=(0, math.pi / 2 * sx, 0))
+
+    bread = empty("Food_pan")
+    box("BreadBody", (0.15, 0.09, 0.07), (0, 0, 0.035), M["Bread"], bread, bevel=0.03)
+    for i in range(3):
+        box(f"Slash{i}", (0.012, 0.07, 0.01), (-0.04 + i * 0.04, 0, 0.07), M["Crust"], bread, bevel=0.004, rot=(0, 0, 0.5))
+
+    ice = empty("Food_helado")
+    cyl("IceCone", 0.0, 0.11, (0, 0, 0.055), M["Cone"], ice, r2=0.042, seg=12)
+    ball("Scoop", 0.05, (0, 0, 0.13), M["Mint"], ice, seg=14, rings=10)
+    ball("Drip", 0.012, (0.03, -0.03, 0.105), M["Mint"], ice, scale=(1, 1, 1.6), seg=8, rings=6)
+    export("foods")
 
 
 if __name__ == "__main__":
     build_strawberry()
     build_room()
     build_hand()
+    build_foods()

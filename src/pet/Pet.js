@@ -137,6 +137,28 @@ export class Pet {
     this.ctx.say(pick(['¡Jiji!', '¡Cosquillas!', '¡Hola!', '¡Te quiero!']), 1.3);
   }
 
+  // ------------------------------------------------------------ primer plano
+  enterCloseup(heading) {
+    if (this.asleep || !['idle', 'walk', 'react'].includes(this.mode)) return false;
+    this.set('closeup', { heading, joy: 0 });
+    this.heading = heading;
+    return true;
+  }
+
+  leaveCloseup() { if (this.mode === 'closeup') this.idle(); }
+
+  /** Agita los bracitos de contenta un momento (solo en primer plano). */
+  joy(sec = 0.6) { if (this.mode === 'closeup') this.d.joy = Math.max(this.d.joy, sec); }
+
+  boop() {
+    this.poke = 0.35;
+    this.joy(0.8);
+    this.express('tickle', 1);
+    this.ctx.audio.play('giggle');
+    this.ctx.fx.emit('heart', this.headPosition(new THREE.Vector3()), 3, { size: 0.08, spread: 0.3, vy: 0.5 });
+    this.ctx.say(pick(['¡Jiji!', '¡Boop!', '¡Esa es mi nariz!', '¡Hola!']), 1.2);
+  }
+
   // ------------------------------------------------------------ cargarla
   grab() {
     if (['hop', 'fall'].includes(this.mode)) return false;
@@ -316,6 +338,17 @@ export class Pet {
           this.ctx.say('¡Limpiecita!');
           audio.play('happy');
           this.hopTo(room.spots.tub, () => this.idle());
+        }
+        break;
+      }
+      case 'closeup': {
+        this.heading = d.heading;
+        a.sq = Math.sin(time * 2.6) * 0.025;
+        a.arm = [0.2 + Math.sin(time * 2) * 0.08, 0.2 + Math.sin(time * 2 + 1) * 0.08];
+        if (d.joy > 0) {
+          d.joy -= dt;
+          a.arm = [1.1 + Math.sin(time * 18) * 0.35, 1.1 + Math.cos(time * 18) * 0.35];
+          a.sq += Math.abs(Math.sin(time * 12)) * 0.04;
         }
         break;
       }

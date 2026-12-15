@@ -1,36 +1,34 @@
 import * as THREE from 'three';
 import { addOutlines, toonMaterial } from '../world/toon.js';
 
-// La mano mágica: aparece de un anillo de luz, agarra a la fruta por la
-// corona mientras la cargas y desaparece con destellos al soltarla.
+// La mano mágica: un guante blanco de caricatura que aparece con un "pop",
+// agarra a la fruta por la corona mientras la cargas y se va con destellos.
 
 const easeOutBack = (k) => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
-const HAND_SCALE = 1.7;              // tamaño de la mano respecto al modelo
-const OFFSET_Y = 0.065 * HAND_SCALE; // la palma queda justo encima de la corona
+const HAND_SCALE = 1.55;              // tamaño de la mano respecto al modelo
+const OFFSET_Y = 0.075 * HAND_SCALE; // la palma queda justo encima de la corona
 
 export class MagicHand {
   constructor(root, fx) {
     this.root = root;
     this.fx = fx;
     const get = (n) => root.getObjectByName(n);
-    this.fingers = [0, 1, 2, 3].map((i) => get('Finger' + i));
-    this.tips = [0, 1, 2, 3].map((i) => get('FingerTip' + i));
+    this.fingers = [0, 1, 2].map((i) => get('Finger' + i));
+    this.tips = [0, 1, 2].map((i) => get('FingerTip' + i));
     this.thumb = get('Thumb');
     this.thumbTip = get('ThumbTip');
-    this.portal = get('Portal');
 
-    const skin = toonMaterial(new THREE.Color('#f6eeff'), { emissive: new THREE.Color('#b48cff'), emissiveIntensity: 0.35 });
-    const cuff = toonMaterial(new THREE.Color('#b79cff'), { emissive: new THREE.Color('#7b4dff'), emissiveIntensity: 0.25 });
-    const glow = new THREE.MeshBasicMaterial({ color: '#ffc8f0' });
+    const glove = toonMaterial(new THREE.Color('#ffffff'), { emissive: new THREE.Color('#e8e4ff'), emissiveIntensity: 0.12 });
     const outlined = [];
     root.traverse((o) => {
       if (!o.isMesh) return;
-      o.material = o.name === 'Portal' ? glow : o.name === 'Cuff' ? cuff : skin;
+      if (o.material.name === 'Glove') o.material = glove;
+      else o.material = new THREE.MeshBasicMaterial({ color: o.material.color });
       o.castShadow = false;
       o.raycast = () => {};
-      if (o.name !== 'Portal') outlined.push(o);
+      if (o.material === glove) outlined.push(o);
     });
-    addOutlines(outlined, { color: 0x6a3fd6, width: 0.004 });
+    addOutlines(outlined, { color: 0x2b2238, width: 0.0035 });
 
     this.state = 'hidden';
     this.t = 0;
@@ -90,11 +88,10 @@ export class MagicHand {
     this.root.position.set(this.pos.x, this.pos.y + drop + Math.sin(time * 3) * 0.006, this.pos.z);
     this.root.rotation.set(0, 0.15, Math.sin(time * 2.2) * 0.05);
     this.root.scale.setScalar(Math.max(0.001, scale) * HAND_SCALE);
-    this.portal.scale.setScalar(1 + Math.sin(time * 6) * 0.08);
 
     // dedos: abiertos (0) → cerrados alrededor de la corona (1)
     const g = this.grip;
-    this.fingers.forEach((f, i) => { f.rotation.x = g * (1.1 + i * 0.04); });
+    this.fingers.forEach((f, i) => { f.rotation.x = g * (1.05 + i * 0.05); });
     this.tips.forEach((f) => { f.rotation.x = g * 1.0; });
     this.thumb.rotation.x = -g * 0.9;
     this.thumbTip.rotation.x = -g * 0.8;

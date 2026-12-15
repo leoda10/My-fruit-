@@ -101,6 +101,45 @@ body {
 .bottom svg { width: 24px; height: 24px; fill: none; stroke: var(--pink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
 
+/* ---------- primer plano: bandeja de comida ---------- */
+.bottom.hidden, .closeup.hidden { display: none; }
+.closeup {
+  position: absolute; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom));
+  display: grid; justify-items: center; gap: 8px; padding: 0 12px; pointer-events: none;
+}
+.closeup > * { pointer-events: auto; }
+.closeup .hint {
+  margin: 0; font-size: 14px; font-weight: 500; color: var(--ink);
+  background: var(--cream); border: 2px solid var(--frame); border-radius: 12px; padding: 3px 10px;
+}
+.closeup-bar {
+  display: flex; gap: 8px; align-items: stretch; max-width: 100%; padding: 8px; border-radius: 20px;
+  background: repeating-linear-gradient(135deg, #ffe3ea 0 10px, #ffd3de 10px 20px);
+  border: 3px solid var(--frame); box-shadow: inset 0 3px 0 #fff4f7, 0 4px 0 var(--frame);
+}
+.tray { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; min-width: 0; }
+.food {
+  flex: none; scroll-snap-align: start; position: relative; width: 78px; padding: 4px 4px 6px;
+  font: 600 13px var(--font); color: var(--ink); background: var(--cream); cursor: pointer;
+  border: 3px solid var(--frame); border-radius: 14px; display: grid; justify-items: center;
+  box-shadow: inset 0 -4px 0 rgba(90, 47, 42, .14), 0 3px 0 var(--frame);
+}
+.food img { width: 56px; height: 56px; }
+.food .ct {
+  position: absolute; top: -8px; right: -8px; min-width: 26px; padding: 1px 6px; font-size: 13px;
+  color: #fff; background: var(--pink); border: 2px solid var(--frame); border-radius: 10px;
+}
+.food:active { transform: translateY(3px); box-shadow: inset 0 -2px 0 rgba(90, 47, 42, .14); }
+.food.empty { opacity: .45; }
+#b-back {
+  flex: none; font: 600 15px var(--font); color: #fff; background: var(--pink); cursor: pointer;
+  border: 3px solid var(--frame); border-radius: 14px; padding: 4px 12px; min-height: 48px;
+  display: grid; justify-items: center; align-content: center; gap: 2px;
+  box-shadow: inset 0 -4px 0 #c9284a, 0 3px 0 var(--frame);
+}
+#b-back svg { width: 22px; height: 22px; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+#b-back:active { transform: translateY(3px); }
+
 /* ---------- pantallas superpuestas ---------- */
 .overlay {
   position: absolute; inset: 0; display: grid; place-items: center; padding: 20px;
@@ -142,6 +181,8 @@ button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
   .stat { grid-template-rows: auto; }
   .stat .ic { grid-row: auto; width: 22px; height: 22px; }
   .bottom button span { display: none; }
+  .closeup .hint { font-size: 12px; text-align: center; }
+  .food { width: 66px; } .food img { width: 46px; height: 46px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .stat.low .bar i { animation: none; }

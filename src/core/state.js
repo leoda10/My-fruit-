@@ -7,7 +7,7 @@ export const clamp = (v) => Math.max(0, Math.min(100, v));
 export function loadState() {
   const s = {
     nombre: 'Fresita', comida: 75, alegria: 80, energia: 70, limpio: 70,
-    nacio: Date.now(), last: Date.now(), durmiendo: false, bowlFull: true,
+    nacio: Date.now(), last: Date.now(), durmiendo: false, bowlFull: true, comidas: null, ultimoRegalo: null,
   };
   try { Object.assign(s, JSON.parse(localStorage.getItem(KEY)) || {}); } catch { /* sin guardado */ }
   const away = Math.min((Date.now() - s.last) / 60000, MAX_AWAY_MIN);

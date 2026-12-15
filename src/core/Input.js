@@ -9,7 +9,8 @@ export class Input {
   constructor(canvas, camera, handlers) {
     this.canvas = canvas;
     this.camera = camera;
-    this.h = handlers; // { pickables(), onTap(tag, point), onGrab(), onDrag(ray), onRelease() }
+    // { pickables(), onTap(tag, point), onGrab(), onDrag(ray), onRelease(), closeup(), onStroke(px) }
+    this.h = handlers;
     this.ray = new THREE.Raycaster();
     this.ndc = new THREE.Vector2();
     this.down = null;
@@ -44,8 +45,8 @@ export class Input {
     if (!this.enabled || this.down) return;
     this.canvas.setPointerCapture?.(e.pointerId);
     const hit = this.pick(e);
-    this.down = { id: e.pointerId, x: e.clientX, y: e.clientY, hit };
-    if (hit?.tag === 'pet') {
+    this.down = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, hit };
+    if (hit?.tag === 'pet' && !this.h.closeup?.()) {
       this.timer = setTimeout(() => this.grab(e), HOLD_MS);
     }
   }
@@ -70,6 +71,12 @@ export class Input {
     }
     if (e.pointerId !== this.down.id) return;
     const moved = Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y);
+    if (this.h.closeup?.()) { // primer plano: deslizar sobre la fruta = acariciar
+      if (this.down.hit?.tag === 'pet') this.h.onStroke(Math.hypot(e.clientX - this.down.lx, e.clientY - this.down.ly));
+      this.down.lx = e.clientX;
+      this.down.ly = e.clientY;
+      return;
+    }
     if (!this.grabbing && this.down.hit?.tag === 'pet' && moved > MOVE_PX) this.grab(e);
     if (this.grabbing) this.h.onDrag(this.cast(e));
   }

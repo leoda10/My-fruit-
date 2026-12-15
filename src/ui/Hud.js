@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FOODS } from '../pet/foods.js';
 
 // Interfaz sobre el juego: nombre, necesidades, globo de diálogo y paneles.
 const STATS = [
@@ -12,7 +13,7 @@ const PANELS = {
   help: {
     title: 'Cómo jugar',
     body: `<ul>
-      <li><b>Toca a tu fresa</b> para hacerle cosquillas.</li>
+      <li><b>Toca a tu fresa</b> para verla de cerca: desde ahí puedes acariciarla deslizando el dedo y darle comida.</li>
       <li><b>Mantén presionado y arrastra</b> para cargarla. Suéltala en la cama para dormir o en la bañera para un baño.</li>
       <li><b>Toca el plato</b> para servirle comida.</li>
       <li><b>Toca la pelota</b> para jugar, y el <b>suelo</b> para que camine ahí.</li>
@@ -69,6 +70,37 @@ export class Hud {
   }
 
   closePanel() { this.$('#panel').classList.add('hidden'); }
+
+  // ------------------------------------------------------------ primer plano
+  showCloseup(on) {
+    this.$('#closeup').classList.toggle('hidden', !on);
+    this.$('.bottom').classList.toggle('hidden', on);
+  }
+
+  buildTray(thumbs, onPick) {
+    const tray = this.$('#tray');
+    tray.innerHTML = Object.entries(FOODS).map(([id, f]) => `
+      <button class="food" role="listitem" data-id="${id}" aria-label="${f.name}">
+        <img src="${thumbs[id]}" alt="">
+        <span class="nm">${f.name}</span>
+        <b class="ct" id="ct-${id}"></b>
+      </button>`).join('');
+    tray.addEventListener('click', (e) => {
+      const b = e.target.closest('.food');
+      if (b) onPick(b.dataset.id);
+    });
+    this.updateTray();
+  }
+
+  updateTray() {
+    for (const [id, f] of Object.entries(FOODS)) {
+      const el = this.$('#ct-' + id);
+      if (!el) continue;
+      const n = f.limited ? (this.state.comidas?.[id] ?? 0) : null;
+      el.textContent = n === null ? '∞' : '×' + n;
+      el.parentElement.classList.toggle('empty', n === 0);
+    }
+  }
 
   updateStats() {
     for (const [k] of STATS) {

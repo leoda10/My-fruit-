@@ -31,8 +31,9 @@ npm run assets     # regenerar modelos (requiere el módulo bpy de Blender: pip 
 ## Hoja de ruta
 1. ✅ Base: casa modelada, fresa provisional que camina, come, duerme, se baña, juega y se deja cargar.
 2. ✅ Estilo de portátil 3D: texturas pintadas, sombreado horneado, resolución retro (activable) e interfaz con marcos.
-3. ✅ Mano mágica que aparece para cargar a la fruta.
-4. ⏳ Repertorio de frutas a partir de los dibujos: elegir fruta y ponerle nombre.
-5. Cinemática de llegada: la fruta llega por correo en una caja.
-6. Minijuegos y monedas.
-7. Personalización: sombreros, ropa, muebles. Música y pulido.
+3. ✅ Mano mágica (guante blanco de caricatura) que aparece para cargar a la fruta.
+4. ✅ Primer plano: tocar a la fruta acerca la cámara a su cara para acariciarla y darle de comer. Repertorio de comidas con existencias y regalo diario.
+5. ⏳ Repertorio de frutas a partir de los dibujos: elegir fruta y ponerle nombre.
+6. Cinemática de llegada: la fruta llega por correo en una caja.
+7. Minijuegos, monedas y tienda de comida.
+8. Personalización: sombreros, ropa, muebles. Música y pulido.

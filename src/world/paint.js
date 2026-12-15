@@ -10,6 +10,13 @@ let seed = 7;
 const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 const R = (a, b) => a + (b - a) * rnd();
 
+function hill(x, s, cx, cy, r, color) {
+  x.fillStyle = color;
+  x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill();
+  x.fillStyle = 'rgba(255,255,255,.18)';
+  x.beginPath(); x.arc(cx - r * 0.3, cy - r * 0.55, r * 0.35, 0, 7); x.fill();
+}
+
 function makeTexture(size, draw) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
@@ -121,17 +128,27 @@ const TEX = {
   crumbs: () => makeTexture(64, (x, s) => {
     for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(150,80,20,${R(0.1, 0.4)})`; x.beginPath(); x.arc(R(0, s), R(0, s), R(1, 3), 0, 7); x.fill(); }
   }),
+  // paisaje de la ventana: cielo, nubes y una colina (cubre el vidrio entero)
   sky: () => makeTexture(256, (x, s) => {
     const g = x.createLinearGradient(0, 0, 0, s);
     g.addColorStop(0, '#5cb8ff'); g.addColorStop(1, '#d4f1ff');
     x.fillStyle = g; x.fillRect(0, 0, s, s);
-    for (let c = 0; c < 4; c++) {
-      const cx = R(20, s - 20), cy = R(40, s * 0.6);
+    for (const [cx, cy] of [[60, 50], [190, 80], [120, 115]]) {
       for (let i = 0; i < 6; i++) {
-        x.fillStyle = 'rgba(255,255,255,.9)';
-        x.beginPath(); x.arc(cx + R(-26, 26), cy + R(-6, 6), R(10, 18), 0, 7); x.fill();
+        x.fillStyle = 'rgba(255,255,255,.92)';
+        x.beginPath(); x.arc(cx + R(-24, 24), cy + R(-5, 5), R(9, 16), 0, 7); x.fill();
       }
     }
+    hill(x, s, 150, 250, 150, '#74d05a');
+    hill(x, s, 40, 270, 110, '#5fbf4c');
+  }),
+  // el cuadro: un paisajito con sol (cubre el lienzo entero)
+  painting: () => makeTexture(128, (x, s) => {
+    x.fillStyle = '#bde7ff'; x.fillRect(0, 0, s, s);
+    x.fillStyle = '#ffd23f'; x.beginPath(); x.arc(92, 34, 14, 0, 7); x.fill();
+    hill(x, s, 40, 140, 70, '#74d05a');
+    hill(x, s, 110, 150, 60, '#5fbf4c');
+    brush(x, s, 30, 0.08, false, 2, 6);
   }),
 };
 
@@ -141,12 +158,25 @@ const LOOK = {
   DoorMat: ['wood', 1.5, 1], Basket: ['wood', 3, 3], Wall: ['wallpaper', 1.6, 1.6], Wainscot: ['wainscot', 2, 2],
   Rug: ['knit', 7, 7], Rug2: ['knit', 7, 7], Cushion: ['fabric', 6, 6], Pillow: ['fabric', 8, 8], Curtain: ['fabric', 5, 5],
   LampShade: ['fabric', 6, 6], TubMat: ['porcelain', 3, 3], Water: ['water', 3, 3], PlantMat: ['leaf', 5, 5],
-  Hill: ['leaf', 3, 3], Pot: ['terracotta', 4, 4], Food: ['crumbs', 8, 8], Glass: ['sky', 0.9, 1.1],
+  Hill: ['leaf', 3, 3], Pot: ['terracotta', 4, 4], Food: ['crumbs', 8, 8], Glass: ['sky', 'fit'], Picture: ['painting', 'fit'],
   Book1: ['fabric', 8, 8], Book2: ['fabric', 8, 8], Book3: ['fabric', 8, 8],
 };
 
 // ---------------------------------------------------------------- UV de caja
 /** Proyecta la textura según hacia dónde mira cada cara: misma densidad en todo el cuarto. */
+/** Estira la textura una sola vez sobre la cara frontal (para cuadros y ventanas). */
+function fitUV(mesh) {
+  const g = mesh.geometry;
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox, pos = g.attributes.position;
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    uv[i * 2] = (pos.getX(i) - min.x) / (max.x - min.x || 1);
+    uv[i * 2 + 1] = (pos.getY(i) - min.y) / (max.y - min.y || 1);
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+
 function boxUV(mesh, su, sv, local) {
   const g = mesh.geometry, pos = g.attributes.position, nor = g.attributes.normal;
   const m = local ? new THREE.Matrix4() : mesh.matrixWorld;
@@ -240,7 +270,8 @@ export function paintRoom(root, solids, { extra = [] } = {}) {
     if (!o.isMesh || o.userData.outline) return;
     const src = o.material;
     const look = LOOK[src.name] || ['paint', 3, 3];
-    boxUV(o, look[1], look[2], dynamic.has(o) || o.name === 'BowlFood');
+    if (look[1] === 'fit') fitUV(o);
+    else boxUV(o, look[1], look[2], dynamic.has(o) || o.name === 'BowlFood');
     if (!cache.has(src)) {
       const color = src.name === 'Glass' ? new THREE.Color(1, 1, 1) : src.color.clone();
       const m = shadedMaterial(color, tex(look[0]));

@@ -5,8 +5,10 @@ import { Input } from './core/Input.js';
 import { loadModel } from './core/loadModel.js';
 import { loadState, saveState, tick } from './core/state.js';
 import { Brain } from './pet/Brain.js';
+import { Closeup } from './pet/Closeup.js';
 import { Face } from './pet/Face.js';
 import { MagicHand } from './pet/MagicHand.js';
+import { dailyGift, FoodModels } from './pet/foods.js';
 import { Pet } from './pet/Pet.js';
 import { Hud } from './ui/Hud.js';
 import { paintRoom, setBlob } from './world/paint.js';
@@ -73,8 +75,9 @@ async function main() {
   const loader = new GLTFLoader();
   const base = import.meta.env.BASE_URL;
   let done = 0;
-  const load = (name) => loadModel(loader, base + 'models/' + name).then((m) => { hud.progress(++done / 3); return m; });
-  const [roomGltf, petGltf, handGltf] = await Promise.all([load('room.json'), load('strawberry.json'), load('hand.json')]);
+  const load = (name) => loadModel(loader, base + 'models/' + name).then((m) => { hud.progress(++done / 4); return m; });
+  const [roomGltf, petGltf, handGltf, foodsGltf] = await Promise.all(
+    ['room', 'strawberry', 'hand', 'foods'].map((n) => load(n + '.json')));
   createRenderer();
 
   toonify(petGltf.scene, { shadows: false });
@@ -94,7 +97,15 @@ async function main() {
   scene.add(handGltf.scene);
   const hand = new MagicHand(handGltf.scene.getObjectByName('MagicHand'), fx);
   const crownPos = new THREE.Vector3();
+  const normalCam = new THREE.Vector3();
   const brain = new Brain(pet, ctx);
+  const gift = dailyGift(state);
+  const foods = new FoodModels(foodsGltf.scene);
+  const closeup = new Closeup({
+    camera, scene, pet, foods, ctx,
+    onChange: (on) => { hud.showCloseup(on); hud.updateTray(); },
+  });
+  hud.buildTray(foods.thumbnails(renderer), (id) => { if (closeup.feed(id)) hud.updateTray(); });
 
   room.setBowl(state.bowlFull);
   if (state.durmiendo) {
@@ -110,16 +121,21 @@ async function main() {
   const hit = new THREE.Vector3();
   const input = new Input(canvas, camera, {
     pickables: () => [petRoot, ...room.pickables],
+    closeup: () => closeup.active,
+    onStroke: (px) => closeup.stroke(px),
     onGrab: () => {
-      if (!pet.grab()) return false;
+      if (closeup.active || !pet.grab()) return false;
       hand.grab(pet.crown.getWorldPosition(crownPos));
       return true;
     },
     onDrag: (ray) => { if (ray.ray.intersectPlane(holdPlane, hit)) pet.dragTo(hit.x, hit.z); },
     onRelease: () => { pet.release(); hand.release(); },
     onTap: (tag, point) => {
+      if (closeup.active) { if (tag === 'pet') closeup.boop(); return; }
       switch (tag) {
-        case 'pet': pet.tickle(); break;
+        case 'pet':
+          if (pet.asleep || !closeup.enter(normalCam)) pet.tickle();
+          break;
         case 'bowl':
           if (!room.bowlFull) {
             room.setBowl(true);
@@ -178,6 +194,8 @@ async function main() {
     resize();
     audio.play('ui');
   });
+  document.getElementById('b-back').addEventListener('click', () => closeup.leave());
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeup.leave(); });
   document.getElementById('b-help').addEventListener('click', () => { audio.play('ui'); hud.openPanel('help'); });
   document.getElementById('b-games').addEventListener('click', () => { audio.play('ui'); hud.openPanel('games'); });
 
@@ -188,7 +206,8 @@ async function main() {
     audio.play('happy');
     document.getElementById('title').classList.add('hidden');
     input.enabled = true;
-    if (state.awayMinutes > 30) say('¡Te extrañé!', 3);
+    if (gift) say('¡Llegó comida nueva!', 3);
+    else if (state.awayMinutes > 30) say('¡Te extrañé!', 3);
     else say(`¡Hola! Soy ${state.nombre}`, 2.5);
   });
 
@@ -231,8 +250,9 @@ async function main() {
 
     // la cámara sigue un poquito a la fresa
     look.lerp(new THREE.Vector3(CENTER.x + pet.pos.x * 0.18, CENTER.y, CENTER.z + pet.pos.z * 0.12), Math.min(1, dt * 2));
-    camera.position.copy(look).addScaledVector(CAM_DIR, camDist);
-    camera.lookAt(look);
+    normalCam.copy(look).addScaledVector(CAM_DIR, camDist);
+    closeup.update(dt);
+    closeup.applyCamera(normalCam, look);
 
     renderer.render(scene, camera);
     hud.updateBubble(pet, camera, canvas);
