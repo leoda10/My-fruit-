@@ -197,16 +197,17 @@ function boxUV(mesh, su, sv, local) {
 
 // ---------------------------------------------------------------- sombreado horneado
 const MAX_BOXES = 12;
+const MAX_BLOBS = 5; // fresa, pelota y 3 cubos
 export const shading = {
   uBoxes: { value: Array.from({ length: MAX_BOXES }, () => new THREE.Vector4()) },
   uBoxCount: { value: 0 },
-  uBlobs: { value: [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)] },
+  uBlobs: { value: Array.from({ length: MAX_BLOBS }, () => new THREE.Vector4(0, 0, 0, 0)) },
 };
 
 const AO_GLSL = /* glsl */`
 uniform vec4 uBoxes[${MAX_BOXES}];
 uniform int uBoxCount;
-uniform vec4 uBlobs[2];
+uniform vec4 uBlobs[${MAX_BLOBS}];
 varying vec3 vWPos;
 varying vec3 vWNor;
 float roomShade(vec3 p, vec3 n) {
@@ -230,8 +231,8 @@ float roomShade(vec3 p, vec3 n) {
       a *= 1.0 - 0.4 * exp(-dist / 0.1);
     }
   }
-  // sombras redondas de la fresa y la pelota
-  for (int i = 0; i < 2; i++) {
+  // sombras redondas de la fresa, la pelota y los cubos
+  for (int i = 0; i < ${MAX_BLOBS}; i++) {
     vec4 s = uBlobs[i];
     if (s.w <= 0.0 || up < 0.5 || p.y > s.y + 0.04) continue;
     float h = max(s.y - p.y, 0.0);

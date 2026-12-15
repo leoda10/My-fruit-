@@ -154,6 +154,12 @@ export class Pet {
 
   leaveCloseup() { if (this.mode === 'closeup') this.idle(); }
 
+  /** Jugando con los cubos (world/Blocks.js): 'pick', 'place' o 'cheer'. */
+  enterBuild(anim, heading) {
+    this.set('build', { anim });
+    if (heading !== undefined) this.heading = heading;
+  }
+
   /** La cinemática de cumpleaños (pet/Party.js) controla la pose con d.anim. */
   enterParty(heading) {
     this.set('party', { heading, anim: 'idle' });
@@ -371,6 +377,25 @@ export class Pet {
         }
         break;
       }
+      case 'build': {
+        const an = d.anim;
+        if (an === 'cheer') {
+          const hop = Math.abs(Math.sin(this.t * 7));
+          this.y = hop * 0.1;
+          a.arm = [1.3, 1.3];
+          a.feet = [hop * 0.5, hop * 0.5];
+          a.expr = 'tickle';
+        } else {
+          // agacharse un poquito para tomar o poner el cubo
+          const k = Math.sin(Math.min(1, this.t / 0.4) * Math.PI);
+          a.tx = k * 0.25;
+          a.sq = k * 0.06;
+          a.arm = [0.6 + k * 0.8, 0.6 + k * 0.8];
+          a.expr = 'happy';
+        }
+        if (an !== 'cheer') this.y = 0;
+        break;
+      }
       case 'party': {
         this.heading = d.heading;
         const an = d.anim;
@@ -465,6 +490,8 @@ export class Pet {
         break;
       }
     }
+
+    if (this.holding) { a.arm = [2.3, 2.3]; a.armX = [0, 0]; } // sostiene un cubo sobre la cabeza
 
     // balanceo tipo péndulo cuando la cargas (y vuelta a quieta al soltarla)
     const [stx, stz] = swingTarget || [0, 0];

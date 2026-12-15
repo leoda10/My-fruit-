@@ -14,6 +14,7 @@ import { Pet } from './pet/Pet.js';
 import { Hud } from './ui/Hud.js';
 import { paintRoom, setBlob } from './world/paint.js';
 import { Particles } from './world/Particles.js';
+import { Blocks } from './world/Blocks.js';
 import { Room } from './world/Room.js';
 import { addOutlines, toonify } from './world/toon.js';
 
@@ -83,7 +84,9 @@ async function main() {
 
   toonify(petGltf.scene, { shadows: false });
   const room = new Room(roomGltf.scene, scene);
-  paintRoom(roomGltf.scene, room.solids, { extra: [room.ball] });
+  paintRoom(roomGltf.scene, room.solids, {
+    extra: [room.ball, ...['Block0', 'Block1', 'Block2'].map((n) => roomGltf.scene.getObjectByName(n))],
+  });
   scene.add(petGltf.scene);
   const petRoot = petGltf.scene.getObjectByName('Pet');
   const outlined = [];
@@ -100,6 +103,7 @@ async function main() {
   const crownPos = new THREE.Vector3();
   const normalCam = new THREE.Vector3();
   const brain = new Brain(pet, ctx);
+  const blocks = new Blocks({ room, scene, pet, ctx, camDir: CAM_DIR });
   const gift = dailyGift(state);
   const foods = new FoodModels(foodsGltf.scene);
   const closeup = new Closeup({
@@ -132,7 +136,7 @@ async function main() {
     pet.startSleep();
   }
 
-  if (import.meta.env.DEV) window.__game = { pet, room, state, camera, scene, renderer, party, closeup };
+  if (import.meta.env.DEV) window.__game = { pet, room, state, camera, scene, renderer, party, closeup, blocks };
 
   // ------------------------------------------------------------ toques
   const holdPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.92);
@@ -147,7 +151,7 @@ async function main() {
     : pet.crown.getWorldPosition(crownPos);
   const hit = new THREE.Vector3();
   const input = new Input(canvas, camera, {
-    pickables: () => [petRoot, ...room.pickables],
+    pickables: () => [petRoot, ...room.pickables, ...blocks.pickables],
     closeup: () => closeup.active,
     onStroke: (px) => closeup.stroke(px),
     onGrab: (tag) => {
@@ -218,6 +222,9 @@ async function main() {
           if (!pet.busy && state.energia > 15) pet.chaseBall(2);
           break;
         }
+        case 'blocks':
+          blocks.tap();
+          break;
         case 'floor':
           if (pet.busy) break;
           {
@@ -292,6 +299,7 @@ async function main() {
     pet.update(dt, time);
     hand.update(dt, time, handTarget());
     party.update(dt, time);
+    blocks.update(dt);
     if (room.bounced) { if (room.bounced > 1.5) audio.play('land'); room.bounced = 0; }
     room.update(dt);
     fx.update(dt);
@@ -304,6 +312,7 @@ async function main() {
     sun.intensity = THREE.MathUtils.lerp(DAY.sun, NIGHT.sun, night) * (1 - 0.95 * dark);
     setBlob(0, pet.pos.x, pet.y, pet.pos.z, 0.36);
     setBlob(1, room.ball.position.x, room.ballY - 0.13, room.ball.position.z, 0.17);
+    for (let i = 0; i < 3; i++) setBlob(2 + i, ...blocks.blob(i));
     room.setNight(Math.max(night, dark));
     app.style.setProperty('--night', Math.max(night, dark).toFixed(3));
 

@@ -3,7 +3,7 @@ import { addOutlines } from './toon.js';
 
 // La casa: límites del suelo, obstáculos, muebles interactivos y la pelota.
 export const FLOOR = { minX: -2.3, maxX: 2.35, minZ: -1.8, maxZ: 1.9 };
-const SOLID = ['Tub', 'Shelf', 'Plant', 'Lamp', 'Bed', 'Bowl', 'Block0', 'Block1', 'Block2'];
+const SOLID = ['Tub', 'Shelf', 'Plant', 'Lamp', 'Bed', 'Bowl']; // los cubos se mueven: world/Blocks.js
 const BALL_R = 0.13;
 
 export class Room {
