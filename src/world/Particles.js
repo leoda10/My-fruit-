@@ -26,6 +26,15 @@ const DRAW = {
     x.strokeText('Z', 32, 34); x.fillText('Z', 32, 34);
   },
   crumb(x) { x.fillStyle = '#f7d488'; x.beginPath(); x.arc(32, 32, 16, 0, 7); x.fill(); },
+  sparkle(x) {
+    x.fillStyle = 'rgba(255,170,240,.35)'; x.beginPath(); x.arc(32, 32, 20, 0, 7); x.fill();
+    x.fillStyle = '#fff'; x.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const r = i % 2 ? 5 : 30, a = (i * Math.PI) / 4;
+      x.lineTo(32 + r * Math.cos(a), 32 + r * Math.sin(a));
+    }
+    x.fill();
+  },
   puff(x) { x.fillStyle = 'rgba(255,255,255,.85)'; x.beginPath(); x.arc(32, 32, 24, 0, 7); x.fill(); },
 };
 

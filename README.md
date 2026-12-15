@@ -15,8 +15,8 @@ art/blender/build_assets.py   Script de Blender que modela la fresa y la casa �
 public/models/                Modelos 3D exportados (glTF binario)
 src/main.js                   Arranque: motor 3D, cámara, luces, bucle del juego
 src/core/                     Estado y guardado, sonido, entrada (ratón / táctil)
-src/pet/                      La fresa: animación y acciones (Pet), decisiones (Brain), caras (Face)
-src/world/                    La casa (Room), partículas y sombreado toon
+src/pet/                      La fruta: animación y acciones (Pet), decisiones (Brain), caras (Face), mano mágica (MagicHand)
+src/world/                    La casa (Room), texturas pintadas y sombreado horneado (paint), partículas, toon
 src/ui/                       Interfaz sobre el juego (Hud)
 ```
 
@@ -30,7 +30,9 @@ npm run assets     # regenerar modelos (requiere el módulo bpy de Blender: pip 
 
 ## Hoja de ruta
 1. ✅ Base: casa modelada, fresa provisional que camina, come, duerme, se baña, juega y se deja cargar.
-2. ⏳ Fresa final a partir de los dibujos (hoja de modelo y expresiones).
-3. Más habitaciones y muebles.
-4. Minijuegos y monedas.
-5. Sombreros y accesorios, música y pulido.
+2. ✅ Estilo de portátil 3D: texturas pintadas, sombreado horneado, resolución retro (activable) e interfaz con marcos.
+3. ✅ Mano mágica que aparece para cargar a la fruta.
+4. ⏳ Repertorio de frutas a partir de los dibujos: elegir fruta y ponerle nombre.
+5. Cinemática de llegada: la fruta llega por correo en una caja.
+6. Minijuegos y monedas.
+7. Personalización: sombreros, ropa, muebles. Música y pulido.

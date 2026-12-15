@@ -32,6 +32,8 @@ const SOUNDS = {
   wake: () => tone(380, 0.35, 'sine', 2, 0.06),
   sad: () => tone(420, 0.35, 'triangle', 0.7, 0.06),
   hop: () => tone(300, 0.12, 'sine', 2, 0.05),
+  magic: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.16, 'sine', 1.01, 0.045, i * 0.05)),
+  unmagic: () => [1568, 1175, 988].forEach((f, i) => tone(f, 0.12, 'sine', 0.99, 0.035, i * 0.05)),
   ui: () => tone(740, 0.06, 'square', 1.2, 0.04),
 };
 

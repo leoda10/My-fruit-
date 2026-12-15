@@ -6,8 +6,10 @@ import { loadModel } from './core/loadModel.js';
 import { loadState, saveState, tick } from './core/state.js';
 import { Brain } from './pet/Brain.js';
 import { Face } from './pet/Face.js';
+import { MagicHand } from './pet/MagicHand.js';
 import { Pet } from './pet/Pet.js';
 import { Hud } from './ui/Hud.js';
+import { paintRoom, setBlob } from './world/paint.js';
 import { Particles } from './world/Particles.js';
 import { Room } from './world/Room.js';
 import { addOutlines, toonify } from './world/toon.js';
@@ -20,30 +22,31 @@ const hud = new Hud(state);
 let renderer = null;
 function createRenderer() {
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true });
   } catch (err) {
     const e = new Error('Este navegador no pudo activar el 3D (WebGL).');
     e.webgl = true;
     throw e;
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   new ResizeObserver(resize).observe(canvas);
 }
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
 
-const hemi = new THREE.HemisphereLight(0xffffff, 0xffd6c4, 1.5);
-const sun = new THREE.DirectionalLight(0xfff2dc, 2.2);
+// luz suave: las sombras de verdad están pintadas en el cuarto (world/paint.js)
+const DAY = { hemi: 1.2, sun: 1.5 }, NIGHT = { hemi: 0.45, sun: 0.25 };
+const hemi = new THREE.HemisphereLight(0xffffff, 0xffe2cf, DAY.hemi);
+const sun = new THREE.DirectionalLight(0xfff2dc, DAY.sun);
 sun.position.set(2.5, 5, 3.5);
-sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
-Object.assign(sun.shadow.camera, { left: -3.5, right: 3.5, top: 3.5, bottom: -3.5, near: 1, far: 15 });
-sun.shadow.bias = -0.0015;
-sun.shadow.normalBias = 0.02;
 scene.add(hemi, sun);
+
+// ---------------------------------------------------------------- modo retro
+// Se dibuja a ~400 líneas y se agranda con píxeles nítidos, como una portátil.
+const RETRO_LINES = 400;
+const SETTINGS_KEY = 'mi-frutita-ajustes';
+let retro = true;
+try { retro = JSON.parse(localStorage.getItem(SETTINGS_KEY))?.retro ?? true; } catch { /* sin ajustes */ }
 
 // ---------------------------------------------------------------- cámara
 const CENTER = new THREE.Vector3(0.05, 0.75, 0);
@@ -54,7 +57,9 @@ const look = CENTER.clone();
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h || !renderer) return;
+  renderer.setPixelRatio(retro ? Math.min(window.devicePixelRatio, RETRO_LINES / h) : Math.min(window.devicePixelRatio, 2));
   renderer.setSize(w, h, false);
+  canvas.classList.toggle('retro', retro);
   camera.aspect = w / h;
   camera.fov = camera.aspect < 1 ? 40 : 30;
   camera.updateProjectionMatrix();
@@ -68,25 +73,27 @@ async function main() {
   const loader = new GLTFLoader();
   const base = import.meta.env.BASE_URL;
   let done = 0;
-  const load = (name) => loadModel(loader, base + 'models/' + name).then((m) => { hud.progress(++done / 2); return m; });
-  const [roomGltf, petGltf] = await Promise.all([load('room.json'), load('strawberry.json')]);
+  const load = (name) => loadModel(loader, base + 'models/' + name).then((m) => { hud.progress(++done / 3); return m; });
+  const [roomGltf, petGltf, handGltf] = await Promise.all([load('room.json'), load('strawberry.json'), load('hand.json')]);
   createRenderer();
 
-  toonify(roomGltf.scene, { unlit: ['Glass'] });
-  toonify(petGltf.scene);
+  toonify(petGltf.scene, { shadows: false });
   const room = new Room(roomGltf.scene, scene);
+  paintRoom(roomGltf.scene, room.solids, { extra: [room.ball] });
   scene.add(petGltf.scene);
   const petRoot = petGltf.scene.getObjectByName('Pet');
   const outlined = [];
   petRoot.traverse((o) => { if (o.isMesh && /^(Body|Leaf|Stem|FootMesh|ArmMesh)/.test(o.name)) outlined.push(o); });
   addOutlines(outlined);
-  petRoot.getObjectByName('Seeds').castShadow = false;
   const face = new Face(petRoot.getObjectByName('Face'));
 
   const fx = new Particles(scene);
   const say = (t, s) => hud.say(t, s);
   const ctx = { room, fx, audio, state, say };
   const pet = new Pet(petRoot, face, ctx);
+  scene.add(handGltf.scene);
+  const hand = new MagicHand(handGltf.scene.getObjectByName('MagicHand'), fx);
+  const crownPos = new THREE.Vector3();
   const brain = new Brain(pet, ctx);
 
   room.setBowl(state.bowlFull);
@@ -103,9 +110,13 @@ async function main() {
   const hit = new THREE.Vector3();
   const input = new Input(canvas, camera, {
     pickables: () => [petRoot, ...room.pickables],
-    onGrab: () => pet.grab(),
+    onGrab: () => {
+      if (!pet.grab()) return false;
+      hand.grab(pet.crown.getWorldPosition(crownPos));
+      return true;
+    },
     onDrag: (ray) => { if (ray.ray.intersectPlane(holdPlane, hit)) pet.dragTo(hit.x, hit.z); },
-    onRelease: () => pet.release(),
+    onRelease: () => { pet.release(); hand.release(); },
     onTap: (tag, point) => {
       switch (tag) {
         case 'pet': pet.tickle(); break;
@@ -157,6 +168,16 @@ async function main() {
     soundBtn.querySelector('span').textContent = on ? 'Sonido' : 'Sin sonido';
     audio.play('ui');
   });
+  const retroBtn = document.getElementById('b-retro');
+  const showRetro = () => retroBtn.setAttribute('aria-pressed', String(retro));
+  showRetro();
+  retroBtn.addEventListener('click', () => {
+    retro = !retro;
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ retro })); } catch { /* sin almacenamiento */ }
+    showRetro();
+    resize();
+    audio.play('ui');
+  });
   document.getElementById('b-help').addEventListener('click', () => { audio.play('ui'); hud.openPanel('help'); });
   document.getElementById('b-games').addEventListener('click', () => { audio.play('ui'); hud.openPanel('games'); });
 
@@ -195,13 +216,16 @@ async function main() {
     tick(state, dt / 60, pet.asleep);
     brain.update(dt);
     pet.update(dt, time);
+    hand.update(dt, time, pet.crown.getWorldPosition(crownPos));
     room.update(dt);
     fx.update(dt);
 
     // de noche mientras duerme
     night += ((pet.asleep ? 1 : 0) - night) * Math.min(1, dt * 1.5);
-    hemi.intensity = THREE.MathUtils.lerp(1.5, 0.55, night);
-    sun.intensity = THREE.MathUtils.lerp(2.2, 0.35, night);
+    hemi.intensity = THREE.MathUtils.lerp(DAY.hemi, NIGHT.hemi, night);
+    sun.intensity = THREE.MathUtils.lerp(DAY.sun, NIGHT.sun, night);
+    setBlob(0, pet.pos.x, pet.y, pet.pos.z, 0.36);
+    setBlob(1, room.ball.position.x, 0, room.ball.position.z, 0.17);
     room.setNight(night);
     app.style.setProperty('--night', night.toFixed(3));
 

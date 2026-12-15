@@ -371,6 +371,34 @@ def build_room():
     export("room")
 
 
+# ---------------------------------------------------------------- la mano mágica
+def build_hand():
+    """Mano brillante que baja de un anillo de luz para cargar a la fruta.
+    Origen en la palma; los dedos apuntan al frente (-Y) y se cierran hacia abajo
+    girando sus pivotes (Finger0..3, FingerTip0..3, Thumb, ThumbTip)."""
+    reset()
+    skin, cuff = mat("HandGlow", "#f6eeff", 0.5), mat("HandCuff", "#b79cff", 0.5)
+    portal = mat("Portal", "#ffc8f0", 0.3)
+    root = empty("MagicHand")
+    ball("Palm", 1, (0, 0, 0), skin, root, scale=(0.1, 0.09, 0.045), seg=18, rings=12)
+    tilt = math.radians(-25)
+    cyl("Forearm", 0.052, 0.3, (0, 0.07, 0.16), skin, root, r2=0.06, seg=16, rot=(tilt, 0, 0))
+    cyl("Cuff", 0.068, 0.06, (0, 0.035, 0.07), cuff, root, seg=16, rot=(tilt, 0, 0), bevel=0.01)
+    cyl("Portal", 0.12, 0.016, (0, 0.135, 0.3), portal, root, seg=24, rot=(tilt, 0, 0))
+    for i, x in enumerate((-0.066, -0.022, 0.022, 0.066)):
+        length = 0.04 if i in (0, 3) else 0.046
+        k = empty(f"Finger{i}", root, (x, -0.075, -0.005))
+        ball(f"FingerA{i}", 1, (0, -length * 0.8, 0), skin, k, scale=(0.022, length, 0.022), seg=10, rings=8)
+        tip = empty(f"FingerTip{i}", k, (0, -length * 1.6, 0))
+        ball(f"FingerB{i}", 1, (0, -0.026, 0), skin, tip, scale=(0.02, 0.034, 0.02), seg=10, rings=8)
+    th = empty("Thumb", root, (0.0, 0.07, -0.01))
+    ball("ThumbA", 1, (0, 0.035, 0), skin, th, scale=(0.026, 0.045, 0.024), seg=10, rings=8)
+    tt = empty("ThumbTip", th, (0, 0.07, 0))
+    ball("ThumbB", 1, (0, 0.025, 0), skin, tt, scale=(0.022, 0.032, 0.022), seg=10, rings=8)
+    export("hand")
+
+
 if __name__ == "__main__":
     build_strawberry()
     build_room()
+    build_hand()

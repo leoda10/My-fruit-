@@ -30,6 +30,7 @@ export class Pet {
     this.footY = this.feet.map((f) => f.position.y);
     this.arms = ['ArmL', 'ArmR'].map((n) => root.getObjectByName(n));
     this.hatAnchor = root.getObjectByName('HatAnchor');
+    this.crown = root.getObjectByName('Crown');
     this.bodyMat = root.getObjectByName('Body').material;
     this.baseColor = this.bodyMat.color.clone();
     this.dirtColor = new THREE.Color('#8a4a3a');
@@ -143,7 +144,7 @@ export class Pet {
     if (this.mode === 'eat') this.ctx.room.bowlFood.scale.setScalar(1);
     this.set('carried');
     this.carry.set(this.pos.x, HOLD_Y, this.pos.z);
-    this.ctx.audio.play('pick');
+    this.ctx.audio.play('magic');
     this.ctx.say(this.state.alegria > 40 ? '¡Wiii!' : '¡Bájame!', 1.2);
     return true;
   }
@@ -159,7 +160,7 @@ export class Pet {
     else if (r.inside('Bed', x, z)) { target = r.spots.bedCenter; land = 'bed'; }
     else { target = r.nearestFree(this.pos); land = 'floor'; }
     this.vy = 0.6;
-    this.ctx.audio.play('drop');
+    this.ctx.audio.play('unmagic');
     this.set('fall', { tx: target.x, tz: target.z, ground: target.y, land });
   }
 

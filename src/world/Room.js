@@ -101,7 +101,7 @@ export class Room {
 
   setNight(t) {
     this.sky.material.color.setRGB(
-      THREE.MathUtils.lerp(0.4, 0.06, t), THREE.MathUtils.lerp(0.75, 0.08, t), THREE.MathUtils.lerp(1.0, 0.3, t));
+      THREE.MathUtils.lerp(1, 0.12, t), THREE.MathUtils.lerp(1, 0.13, t), THREE.MathUtils.lerp(1, 0.4, t));
   }
 
   update(dt) {

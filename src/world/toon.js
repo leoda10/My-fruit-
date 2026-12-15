@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 // Sombreado tipo caricatura (3 tonos) y contorno oscuro, el look de portátil 3D.
-const gradient = new THREE.DataTexture(new Uint8Array([120, 195, 255]), 3, 1, THREE.RedFormat);
+const gradient = new THREE.DataTexture(new Uint8Array([105, 165, 220, 255]), 4, 1, THREE.RedFormat);
 gradient.minFilter = gradient.magFilter = THREE.NearestFilter;
 gradient.needsUpdate = true;
 
@@ -13,7 +13,7 @@ export function toonMaterial(color, extra = {}) {
 export function toonify(root, { shadows = true, unlit = [] } = {}) {
   const cache = new Map();
   root.traverse((o) => {
-    if (!o.isMesh) return;
+    if (!o.isMesh || o.userData.outline) return;
     const src = o.material;
     if (!cache.has(src)) {
       const m = unlit.includes(src.name)
@@ -28,8 +28,8 @@ export function toonify(root, { shadows = true, unlit = [] } = {}) {
   });
 }
 
-const outlineMat = new THREE.ShaderMaterial({
-  uniforms: { color: { value: new THREE.Color(0x3a1420) }, width: { value: 0.006 } },
+const outlineMat = (color, width) => new THREE.ShaderMaterial({
+  uniforms: { color: { value: new THREE.Color(color) }, width: { value: width } },
   vertexShader: `
     uniform float width;
     void main() {
@@ -43,11 +43,13 @@ const outlineMat = new THREE.ShaderMaterial({
 });
 
 /** Añade un contorno (malla invertida e inflada) a las mallas indicadas. */
-export function addOutlines(meshes) {
+export function addOutlines(meshes, { color = 0x3a1420, width = 0.006 } = {}) {
+  const mat = outlineMat(color, width);
   for (const m of meshes) {
-    const o = new THREE.Mesh(m.geometry, outlineMat);
+    const o = new THREE.Mesh(m.geometry, mat);
     o.raycast = () => {};
     o.castShadow = false;
+    o.userData.outline = true;
     m.add(o);
   }
 }
