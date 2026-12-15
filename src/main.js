@@ -61,8 +61,8 @@ async function main() {
   const loader = new GLTFLoader(manager);
   const base = import.meta.env.BASE_URL;
   const [roomGltf, petGltf] = await Promise.all([
-    loader.loadAsync(base + 'models/room.glb'),
-    loader.loadAsync(base + 'models/strawberry.glb'),
+    loader.loadAsync(base + 'models/room.json'),
+    loader.loadAsync(base + 'models/strawberry.json'),
   ]);
 
   toonify(roomGltf.scene, { unlit: ['Glass'] });

@@ -10,8 +10,11 @@ Convenciones:
 - Los nombres de los objetos importan: el juego los busca por nombre
   (Bed, Bowl, BowlFood, Tub, TubWater, Ball, Face, FootL, ArmL...).
 """
+import base64
+import json
 import math
 import os
+import struct
 
 import bpy  # bpy primero: trae bmesh y mathutils
 import bmesh
@@ -126,11 +129,25 @@ def lathe(name, profile, material, parent=None, seg=24):
     return link(name, bm, material, parent, smooth=True)
 
 
-def export(filename):
+def export(name):
+    """Exporta a GLB y lo guarda como glTF de texto (.json con los datos embebidos):
+    es el mismo formato, pero en un tipo de archivo que cualquier servidor web acepta."""
     os.makedirs(OUT, exist_ok=True)
-    path = os.path.join(OUT, filename)
-    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True,
+    glb = os.path.join(OUT, name + ".glb")
+    bpy.ops.export_scene.gltf(filepath=glb, export_format="GLB", export_yup=True,
                               export_apply=True, export_animations=False)
+    with open(glb, "rb") as f:
+        data = f.read()
+    os.remove(glb)
+    json_len = struct.unpack_from("<I", data, 12)[0]
+    gltf = json.loads(data[20:20 + json_len])
+    bin_start = 20 + json_len + 8
+    bin_len = struct.unpack_from("<I", data, 20 + json_len)[0]
+    blob = base64.b64encode(data[bin_start:bin_start + bin_len]).decode()
+    gltf["buffers"][0]["uri"] = "data:application/octet-stream;base64," + blob
+    path = os.path.join(OUT, name + ".json")
+    with open(path, "w") as f:
+        json.dump(gltf, f, separators=(",", ":"))
     print("exportado", path, os.path.getsize(path), "bytes")
 
 
@@ -227,7 +244,7 @@ def build_strawberry():
         ball(f"FootMesh{side}", 1, (0, -0.025, -0.045), foot, hip, scale=(0.055, 0.075, 0.035))
         sh = empty(f"Arm{side}", squash, (0.235 * sx, -0.02, LIFT + 0.24))
         ball(f"ArmMesh{side}", 1, (0.035 * sx, 0, -0.03), red, sh, scale=(0.032, 0.03, 0.06), rot=(0, 0.6 * sx, 0))
-    export("strawberry.glb")
+    export("strawberry")
 
 
 # ---------------------------------------------------------------- la casa
@@ -351,7 +368,7 @@ def build_room():
 
     # pelota  (interactiva: Ball, el juego la mueve)
     ball("Ball", 0.13, (0.75, -0.65, 0.13), M["ballr"], room, seg=18, rings=12)
-    export("room.glb")
+    export("room")
 
 
 if __name__ == "__main__":
