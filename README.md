@@ -18,7 +18,7 @@ src/main.js                   Arranque: motor 3D, cámara, luces, bucle del jueg
 src/core/                     Estado y guardado, sonido, entrada (ratón / táctil)
 src/pet/                      La fruta: animación y acciones (Pet), decisiones (Brain), caras (Face), mano mágica (MagicHand)
 src/world/                    La casa (Room), texturas pintadas y sombreado horneado (paint), partículas, toon
-src/games/frutiderrumbe/      Minijuego: reglas (logic), escena (Frutiderrumbe), fresa espectadora (Berry), botones y letreros (Panel)
+src/games/frutiderrumbe/      Minijuego: reglas (logic), escena (Frutiderrumbe), fresa espectadora (Berry), huesos que se caen (Bones), botones y letreros (Panel)
 src/ui/                       Interfaz sobre el juego (Hud)
 ```
 
@@ -41,5 +41,5 @@ npm run assets     # regenerar modelos (requiere el módulo bpy de Blender: pip 
 5. ⏳ Repertorio de frutas a partir de los dibujos: elegir fruta y ponerle nombre.
 6. Cinemática de llegada: la fruta llega por correo en una caja.
 7. ⏳ Minijuegos, monedas y tienda de comida.
-   - ✅ Frutiderrumbe: juego original de cajitas que caen, con la fresa reaccionando al lado y derrumbe al perder.
+   - ✅ Frutiderrumbe: juego original de cajitas que caen, con la fresa reaccionando al lado; al perder todo se derrumba y su esqueleto se deshace hueso por hueso.
 8. Personalización: sombreros, ropa, muebles. Música y pulido.

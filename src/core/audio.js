@@ -51,6 +51,8 @@ const SOUNDS = {
   zap: () => { for (let i = 0; i < 9; i++) tone(i % 2 ? 1500 : 190, 0.05, 'sawtooth', 0.6, 0.035, i * 0.07); },
   crash: () => { for (let i = 0; i < 16; i++) tone(70 + Math.random() * 130, 0.14, i % 3 ? 'triangle' : 'square', 0.5, 0.07, i * 0.07 + Math.random() * 0.05); },
   bones: () => { for (let i = 0; i < 5; i++) tone(900 + Math.random() * 500, 0.025, 'square', 0.8, 0.025, i * 0.06); },
+  bone: () => tone(700 + Math.random() * 900, 0.045, 'triangle', 0.85, 0.06),
+  skull: () => { tone(330, 0.09, 'triangle', 0.7, 0.1); tone(990, 0.03, 'square', 0.8, 0.02); },
   lose: () => [392, 370, 349, 294, 196].forEach((f, i) => tone(f, i === 4 ? 0.7 : 0.2, 'triangle', i === 4 ? 0.8 : 1, 0.08, i * 0.2)),
   // melodía de fiesta original (no es la canción de cumpleaños)
   fanfare: () => {

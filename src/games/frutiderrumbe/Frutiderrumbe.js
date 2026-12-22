@@ -4,6 +4,7 @@ import { boxUV, TEX } from '../../world/paint.js';
 import { Particles } from '../../world/Particles.js';
 import { toonify } from '../../world/toon.js';
 import { Berry, outlineSkeleton } from './Berry.js';
+import { Bones } from './Bones.js';
 import { FRUITS, material } from './fruits.js';
 import { H, Logic, W } from './logic.js';
 import { Panel } from './Panel.js';
@@ -48,7 +49,42 @@ export class Frutiderrumbe {
     this.white = new THREE.MeshBasicMaterial({ color: 0xffffff });
     this.v = new THREE.Vector3();
     this.buildScene(gltfScene);
+    this.stoolBox = new THREE.Box3();
+    this.bones = new Bones(this.skel, {
+      fx: this.fx, audio,
+      world: { scene: this.scene, ground: (x, z, y, r) => this.groundAt(x, z, y, r), bounds: () => this.bounds, shove: (p, r) => this.shove(p, r) },
+    });
     this.panel = new Panel(this);
+  }
+
+  /** El cráneo, al rodar, avienta las cajitas que tiene encima o enfrente. */
+  shove(p, r) {
+    for (const b of this.bodies) {
+      if (!b.cell || !b.rest || (b.shoved || 0) > 2) continue;
+      const q = b.mesh.position, dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 1;
+      if (d > r + 0.45 || q.y < p.y - r * 0.45) continue;
+      b.shoved = (b.shoved || 0) + 1;
+      b.rest = false;
+      b.bounce = 1;
+      b.slips = 0;
+      this.heap.set(b.heapKey, this.heap.get(b.heapKey) - 1);
+      b.vel.set((dx / d) * 4.5, 3.4, (dz / d) * 3);
+      b.spin.set((dz / d) * 6, 0, (-dx / d) * 6);
+    }
+  }
+
+  /** Altura del piso en un punto: el banquito, el montón de cajitas o el pasto. */
+  groundAt(x, z, y, r) {
+    const s = this.stoolBox;
+    if (this.stool.visible && y > s.max.y - 0.3 && x > s.min.x && x < s.max.x && z > s.min.z && z < s.max.z) return s.max.y;
+    // un hueso ancho se apoya en la segunda más alta que toca: ni enterrado ni flotando sobre una torre
+    const under = [];
+    const d = Math.min(r * 0.75, 1.5);
+    for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      under.push(this.heap?.get(Math.round((x + i * d) / 1.05) + ',' + Math.round((z + j * d) / 1.05)) || 0);
+    }
+    const n = under.sort((a, b) => b - a)[1];
+    return FLOOR + n * 0.94 + (n ? 0.55 : 0);
   }
 
   // ------------------------------------------------------------ escena
@@ -201,6 +237,9 @@ export class Frutiderrumbe {
     this.stool.position.x = this.stoolShadow.position.x = berry.x;
     this.stool.position.z = this.stoolShadow.position.z = berry.z;
     this.stool.scale.setScalar(berry.s / 7.6);
+    this.stoolBox.setFromObject(this.stool);
+    const wide = (height / 2) * a * 0.86; // hasta dónde se ve, a la altura de los huesos
+    this.bounds = { x0: x - wide, x1: x + wide, z1: 3.6 };
     if (this.berry) this.seat();
   }
 
@@ -217,7 +256,7 @@ export class Frutiderrumbe {
     this.active = true;
     // se copia a la fresa tal como está ahora (si trae gorrito, juega con gorrito)
     if (this.berry) this.scene.remove(this.berry.root);
-    this.berry = new Berry(this.petRoot, this.footY, this.skel, {
+    this.berry = new Berry(this.petRoot, this.footY, this.skel, this.bones, {
       fx: this.fx, audio: this.audio, say: (t) => this.panel.say(t),
     });
     this.scene.add(this.berry.root);
@@ -243,7 +282,7 @@ export class Frutiderrumbe {
     this.beat = 0;
     this.beatT = 0;
     this.mode = 'ready';
-    this.readyT = again ? 1.5 : 1.0;
+    this.readyT = again ? 1.7 : 1.0;
     if (again) this.rebuild(); else this.clearBoard();
     this.seat();
     if (again) this.berry.revive();
@@ -284,6 +323,7 @@ export class Frutiderrumbe {
     this.dropActive();
     for (const p of this.parts) { p.mesh.position.copy(p.p); p.mesh.rotation.copy(p.r); }
     this.rebuildT = undefined;
+    this.heap = null;
     this.backdrop.visible = true;
     this.brass.color.copy(this.brassColor);
   }
@@ -538,7 +578,7 @@ export class Frutiderrumbe {
       h.y = Math.max(FLOOR + 2.7, h.y - this.berryV * dt);
       h.x += (0 - h.x) * Math.min(1, dt * 3);
     }
-    if (this.mode === 'losing' && t > 4.1) {
+    if (this.mode === 'losing' && t > 5.4) {
       this.mode = 'over';
       this.panel.result(this.logic, this.record, this.newRecord);
       if (this.newRecord) this.audio.play('happy');
@@ -610,7 +650,8 @@ export class Frutiderrumbe {
         continue; // resbala del montón hacia donde hay lugar
       } else {
         b.rest = true;
-        if (!b.long) this.heap.set(key, (this.heap.get(key) || 0) + 1);
+        b.heapKey = key;
+        if (b.cell) this.heap.set(key, (this.heap.get(key) || 0) + 1);
         // queda plana (las tablas, acostadas)
         const q = (a) => Math.round(a / QUARTER) * QUARTER;
         b.to = b.long

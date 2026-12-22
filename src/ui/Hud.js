@@ -19,7 +19,7 @@ const PANELS = {
       <li><b>Toca el plato</b> para servirle comida.</li>
       <li><b>Toca la pelota</b> para patearla, o <b>agárrala y lánzala</b> con un movimiento rápido: ¡irá a buscarla!</li>
       <li><b>Toca los cubos</b>: hará una torre o una pirámide. Si ya están apilados, ¡los tumba! La pelota también los tira.</li>
-      <li><b>Minijuegos</b>: juega Frutiderrumbe. Tu fresa te echa porras… y si pierdes, ¡queda en los huesos!</li>
+      <li><b>Minijuegos</b>: juega Frutiderrumbe. Tu fresa te echa porras… y si pierdes, ¡queda en los huesos y se deshace!</li>
       <li>Toca el <b>suelo</b> para que camine ahí.</li>
       <li>Toca la cama o la bañera y ella irá sola.</li>
     </ul>

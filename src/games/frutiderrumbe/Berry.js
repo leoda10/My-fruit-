@@ -3,7 +3,7 @@ import { Face } from '../../pet/Face.js';
 import { addOutlines } from '../../world/toon.js';
 
 // La fresa espectadora: baila si vas bien, se preocupa si se acumulan las
-// cajitas, y cuando pierdes le da un calambre y queda en los huesos.
+// cajitas, y cuando pierdes le da un calambre, queda en los huesos… y se deshace (Bones.js).
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const TALK = {
@@ -15,7 +15,8 @@ const TALK = {
 };
 
 export class Berry {
-  constructor(petRoot, footY, skel, { fx, audio, say }) {
+  constructor(petRoot, footY, skel, bones, { fx, audio, say }) {
+    this.bones = bones;
     this.fx = fx; this.audio = audio; this.say = say;
     this.root = new THREE.Group();
     this.model = petRoot.clone(true);
@@ -46,6 +47,7 @@ export class Berry {
   }
 
   reset() {
+    this.bones.restore();
     this.mode = 'calm';
     this.mood = 'happy';
     this.t = 0;
@@ -86,7 +88,14 @@ export class Berry {
   /** Perdiste: sorpresa → calambre → esqueleto. */
   shock() { this.say(''); this.mode = 'gasp'; this.t = 0; this.joyT = 0; }
   zap() { this.mode = 'zap'; this.t = 0; this.audio.play('zap'); }
+  /** Los huesos se juntan otra vez y, ¡puf!, vuelve a ser fresa. */
   revive() {
+    if (!this.bones.on) { this.reborn(); return; }
+    this.mode = 'gather';
+    this.bones.recall();
+    this.audio.play('bones');
+  }
+  reborn() {
     this.fx.emit('puff', this.root.localToWorld(new THREE.Vector3(0, 0.3, 0)), 12, { size: this.size * 0.3, spread: this.size * 0.6, vy: 1.5, vx: 2, life: 0.7 });
     this.audio.play('magic');
     this.reset();
@@ -144,12 +153,9 @@ export class Berry {
       dx = (Math.random() - 0.5) * 0.05;
       sq = 0.06 + Math.random() * 0.05;
       arm = [1.7 + Math.random() * 0.4, 1.7 + Math.random() * 0.4];
-      if (this.t > 0.95) { this.mode = 'bones'; this.t = 0; this.audio.play('bones'); this.rattle = 2.4; }
-    } else {                                                     // esqueleto: castañetea
-      this.rattle -= dt;
-      const shaky = this.t < 1.4 || this.rattle < 0.5;
-      if (this.rattle < 0) { this.rattle = 2.6 + Math.random() * 1.5; }
-      if (this.rattle < 0.5 && this.rattle + dt >= 0.5) this.audio.play('bones');
+      if (this.t > 0.95) { this.mode = 'bones'; this.t = 0; this.audio.play('bones'); }
+    } else {                                                     // esqueleto: castañetea y luego se deshace
+      const shaky = true;
       dx = shaky ? Math.sin(time * 55) * 0.012 : 0;
       tz = Math.sin(time * 1.6) * 0.05;
       sq = -0.04 + Math.sin(time * 1.8) * 0.015;
@@ -158,8 +164,14 @@ export class Berry {
       this.jaw.position.y = this.jawY - (shaky ? Math.abs(Math.sin(time * 38)) * 0.022 : 0.006 + Math.max(0, Math.sin(time * 1.8)) * 0.012);
     }
 
+    if (this.mode === 'gather') { yaw = this.yaw * 0.4; tz = 0; dx = 0; sq = 0; }
+
     this.root.rotation.set(tx, yaw + spin, tz, 'YXZ');
     this.root.position.set(this.home.x + dx * this.size, this.home.y + y * this.size, this.home.z);
+    this.bones.update(dt, this.root);
+    if (this.mode === 'gather' && this.bones.gathered) { this.reborn(); return; }
+    if (this.bones.on) return;                                   // ya no hay esqueleto que mover
+    if (this.mode === 'bones' && this.t > 0.8) { this.bones.crumble(this.root); return; }
     const s = this.skel.visible;
     (s ? this.sSquash : this.squash).scale.set(1 - sq * 0.6, 1 + sq, 1 - sq * 0.6);
     (s ? this.sArms : this.arms).forEach((m, i) => { m.rotation.set(0, 0, arm[i] * (i ? 1 : -1)); });
