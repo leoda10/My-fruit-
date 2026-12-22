@@ -204,7 +204,7 @@ function library() {
   view(g, h) {
     const big = h > 190, x = big ? 14 : 80, w = big ? 164 : 109, V = id && wrap(big ? `Villano: ${RIVALS[W.villain].name}` : RIVALS[W.villain].name, w - 14), l = wrap(id ? W.name : 'Biblioteca de Nilo', w - 14), n = wrap(id ? (big || h > 150 ? W.note : '') : big || h > 118 ? 'Ocho cuentos sin final. Toca un lomo para sacar el libro.' : 'Toca un lomo para sacar el libro.', w - 14); let y = big ? 14 : 4;
     paper(g, x, y, w, l.length * 11 + n.length * 11 + (V ? V.length * 11 : 11) + 27); y += 8; for (const s of l) { text(g, s, x + 8, y, { col: '#a01830' }); y += 11; } if (id) text(g, W.by, x + 8, y + 1, { col: '#806040' }); y += id ? 14 : 5; for (const s of n) { text(g, s, x + 8, y, { col: '#403020' }); y += 11; }
-for (const s of V || [`Estrellas: ${JOURNEY.reduce((a, _, i) => a + starsOf(i), 0)} de ${JOURNEY.length * 3}`]) { text(g, s, x + 8, y + (id ? 1 : 6), { col: '#603890' }); y += 11; } } };
+for (const s of V || [`Estrellas: ${JOURNEY.reduce((a, _, i) => a + starsOf(i), 0)}/${JOURNEY.length * 3}`]) { text(g, s, x + 8, y + (id ? 1 : 6), { col: '#603890' }); y += 11; } } };
 }
 
 // Libro abierto: la ilustración en una pantalla y los capítulos en la otra

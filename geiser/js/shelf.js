@@ -146,7 +146,7 @@ export class Shelf {
     this.box(-r, -h, -3, r, 0, 0, { front: 'l' + id, all: L }, m); this.box(-r, -h, -d, -r + 2, 0, -2, { all: L }, m); this.box(-r + 2, -h + 2, -d + 2, r - 2, -2, -2, { right: 'h' + id, all: 'hojas' }, m);
     const f = -oo * 2.9, c = Math.cos(f), s = Math.sin(f), hinge = (p) => { const X = p[0] - r, Z = p[2]; return m([r + X * c + Z * s, p[1], -X * s + Z * c]); };
     this.box(r - 2, -h, -d, r, 0, 0, { right: 't' + id, left: 'g' + id, all: L }, hinge);
-    if (k === 0) { const i = this.info(id); if (!i.open) this.flat('candado', x + t - 12, base - 13, 13, 14, 1.2, room); else for (let j = 0; j < 3; j++) this.flat(j < i.stars ? 'si' : 'no', x + r - 9 + j * 6.5, base - 9 + 5, 5, 5, 0.8, room); }
+    if (k === 0) { const i = this.info(id); if (!i.open) this.flat('candado', x + t - 12, base - 13, 13, 14, 1.2, room); else for (let j = 0; j < 3; j++) this.flat(j < i.stars ? 'si' : 'no', x + r - 9 + j * 6.5, base - 6, 5, 5, 0.8, room); }
   }
   flat(n, x, y, w, h, z, m) { this.quad(m([x, y, z]), m([x + w, y, z]), m([x + w, y + h, z]), m([x, y + h, z]), this.at[n], [0, 0, 1]); }
 
