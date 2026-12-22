@@ -22,9 +22,6 @@ src/games/frutiderrumbe/      Minijuego: reglas (logic), escena (Frutiderrumbe),
 src/ui/                       Interfaz sobre el juego (Hud)
 ```
 
-## Otro juego en este repositorio
-[`geiser/`](geiser/README.md): **Géiser**, puzle de acción independiente de Mi Frutita, con sus propios personajes y mundos.
-
 ## Desarrollo
 ```bash
 npm install
