@@ -17,7 +17,9 @@ en horizontal se abren como un libro. No hay imágenes: todo se dibuja con códi
 - **Empujón en el aire**: un trío dentro de un grupo que flota le da más fuerza y sube la cadena.
 - **Cadena al aterrizar**: otro trío hasta 0,7 s después de caer continúa la cadena.
 - **Rebose**: una columna llena durante unos segundos acaba la partida.
-- **Frasco**: los empujones lo llenan; al usarlo dura 10 s (Calma, Brío o Marea).
+- **Magia**: la barra del costado se llena al lanzar y encadenar. Llena, empieza el rato de magia (10 s): todo cae despacio, cada trío
+  sale disparado hasta arriba al instante, los puntos se multiplican y suena su propio tema.
+- **Cohete**: con dos toques seguidos se lleva toda su columna.
 - **Pez globo** lanza tres columnas. **Pulpo** tiñe un tipo de criatura.
 - **Duelo**: los grupos grandes mandan espuma al rival.
 
@@ -41,16 +43,21 @@ Cada libro tiene tres capítulos (el último es un duelo), partida sin fin y con
 
 En la biblioteca suena la *Gymnopédie* n.º 1 de Satie.
 
-El pozo empieza vacío y las primeras fichas llegan deprisa. Un capítulo cerrado explica qué hay que superar antes.
+El pozo empieza vacío y las primeras fichas llegan deprisa. Todos los libros y capítulos están abiertos desde el principio.
 
 ## Teatrillo
 La otra pantalla es un libro desplegable en 3D con los personajes del cuento (`js/teatro.js`). Si la partida va bien se les van uniendo amigos
 y sale el sol; si el pozo se llena, se hace de noche, se asustan y el villano crece. Cada capítulo tiene final bueno y final malo, contado
 en una cinta de texto (`js/cuentos.js`): en Caperucita llegan los animales del bosque y la abuela sale a abrazarla.
 
+## Personajes
+Cada personaje es un muñeco articulado (`js/muneco.js`, `js/bichos.js`, `js/reparto.js`) que se dibuja fotograma a fotograma, como en la animación clásica:
+anticipación, arco, estirar y encoger, y ropa y pelo que llegan tarde. Al abrir el cuento se dibujan entre 28 y 58 fotogramas por personaje y luego se pasan en orden, sin interpolar.
+Parpadean, saludan, celebran los lanzamientos, se asustan con las trampas y caen o bailan según el final.
+
 ## Librero
-La biblioteca es un librero en 3D (`js/shelf.js`): se abren las puertas, los libros se ven de canto con su nombre y el que se toca
-sale, gira y se abre. El librero y el teatrillo usan el mismo motor WebGL propio (`js/gl.js`), dibujado al doble o triple de la resolución de la consola.
+La biblioteca es un armario en 3D (`js/shelf.js`): se abren las puertas y los ocho libros flotan en corro. Con las flechas (o arrastrando) pasa el siguiente,
+y el que se elige se acerca y se abre. El librero y el teatrillo usan el mismo motor WebGL propio (`js/gl.js`), dibujado al doble o triple de la resolución de la consola.
 Si el navegador no tiene WebGL, se ven de frente y sin profundidad.
 
 ## Música

@@ -1,13 +1,14 @@
-// Música grabada con orquesta (musica/componer.py) y efectos con esos mismos instrumentos.
-// Cada tema tiene tres versiones con los mismos compases: tranquila, tensa y desesperada. Se pasa de una a otra justo en la barra de compás.
-import { PRE, FICHA, PASO, TOQUES } from './partitura.js';
+// Música: grabaciones de orquestas de verdad (musica/grabaciones.py dice cuáles) y efectos con instrumentos que siguen su acorde y su pulso.
+// Cada cuento tiene el tema de la calma y, cuando el pozo sube, el tema de su villano. El cambio entra justo en un pulso.
+import { PRE, TEMAS, PASO, TOQUES } from './partitura.js';
 export const VOLUMEN = { no: 0, bajo: 0.38, medio: 0.7, alto: 1.2 };
 export const sound = { fx: 'medio', music: 'medio' };
-const SUBE = [0.36, 0.6], RATE = 32000;   // tensión a la que entra cada versión · frecuencia a la que se guardan las grabaciones
+const RATE = 32000;   // frecuencia a la que se guardan las grabaciones
 
 let ctx = null, out, bus, jingleBus, fxBus, meter, timer = 0, noise = null;
 const files = new Map();   // nombre -> promesa de AudioBuffer
-let song = null, cur = null, tense = 0, paused = null, jingle = null, notes = null, chord = [2, 0], ticket = 0;
+let song = null, cur = null, tense = 0, magic = false, paused = null, jingle = null, notes = null, chord = [2, 0], ticket = 0, busy = false;
+let memoria = {};   // por dónde iba cada tema del cuento, para retomarlo
 
 // ------------------------------------------------------------ grabaciones
 function load(name) {
@@ -17,44 +18,50 @@ function load(name) {
   })().catch(() => { files.delete(name); return null; }));
   return files.get(name);
 }
-const levels = (id) => FICHA[id].compas.map((c, v) => (c ? v : -1)).filter((v) => v >= 0);
+const nombre = (id, v) => (v === 'magia' ? 'magia' : id + v), tema = (id, v) => (v === 'magia' ? TEMAS.magia[0] : TEMAS[id][v]);
 /** Va bajando un tema antes de que haga falta y suelta los que ya no suenan. */
 export function preload(id) {
-  if (sound.music === 'no' || !FICHA[id]) return; load(id + 0);
-  for (const k of files.keys()) { const n = k.slice(0, -1); if (FICHA[n] && n !== id && n !== song && n !== 'biblioteca') files.delete(k); }
+  if (sound.music === 'no' || !TEMAS[id]) return; load(id + 0);
+  for (const k of files.keys()) { const n = k.slice(0, -1); if (TEMAS[n] && n !== id && n !== song && n !== 'biblioteca') files.delete(k); }
 }
 
 // ------------------------------------------------------------ música
-const bar = (t = ctx.currentTime) => cur.bar + (t - cur.at) / FICHA[cur.id].compas[cur.v];
-/** Hace sonar la versión v desde un compás, empezando en el instante `at`. */
-function begin(id, v, buf, from, at, rise) {
-  const f = FICHA[id], c = f.compas[v], s = ctx.createBufferSource(), g = ctx.createGain(), early = Math.min(0.06, rise); from %= f.compases;
-  s.buffer = buf; s.loop = true; s.loopStart = PRE; s.loopEnd = PRE + f.compases * c; s.connect(g).connect(bus);
-  g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(0, at - early); g.gain.linearRampToValueAtTime(1, at - early + rise); s.start(at - early, PRE + from * c - early);
-  cur = { id, v, at, bar: from, s, g };
+/** Por qué segundo del tema va. */
+const donde = (x = cur, t = ctx.currentTime) => { const d = tema(x.id, x.v).dura; return (((x.pos + t - x.at) % d) + d) % d; };
+/** El próximo pulso a partir de `margen` segundos: [cuánto falta, qué segundo del tema es]. */
+function pulso(margen) { const T = tema(cur.id, cur.v), p = donde() + margen; let g = T.pulsos.find((q) => q >= p); if (g === undefined) g = T.dura + T.pulsos[0]; return [g - p + margen, g % T.dura]; }
+/** Hace sonar la versión v desde el segundo `pos`, empezando en el instante `at`. */
+function begin(id, v, buf, pos, at, rise) {
+  const T = tema(id, v), s = ctx.createBufferSource(), g = ctx.createGain(), early = Math.max(0, Math.min(PRE - 0.05, rise * 0.6, at - ctx.currentTime));
+  s.buffer = buf; s.loop = true; s.loopStart = PRE; s.loopEnd = PRE + T.dura; s.connect(g).connect(bus);
+  g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(0, at - early); g.gain.linearRampToValueAtTime(1, at - early + rise); s.start(at - early, PRE + pos - early);
+  cur = { id, v, at, pos, s, g };
 }
 function end(x, at, fall) { if (!x) return; const p = x.g.gain, t = ctx.currentTime; p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); p.setValueAtTime(p.value, Math.max(t, at)); p.linearRampToValueAtTime(0, Math.max(t, at) + fall); x.s.stop(Math.max(t, at) + fall + 0.05); }
-const want = () => { const v = cur.v, x = tense; return x > SUBE[1] - (v === 2 ? 0.16 : 0) ? 2 : x > SUBE[0] - (v >= 1 ? 0.15 : 0) ? 1 : 0; };
+/** Qué versión pide el pozo. Entra a esa tensión y no se va hasta que baja un buen trecho. */
+function want() { if (magic) return 'magia'; let v = 0; TEMAS[cur.id].forEach((T, i) => { if (T && tense > T.entra - (cur.v >= i ? 0.17 : 0)) v = i; }); return v; }
 async function pump() {
-  if (!cur || paused || ctx.state !== 'running') return;
-  const f = FICHA[cur.id], here = bar(), v = want(); if (v === cur.v || !f.compas[v] || here < cur.bar + (v > cur.v ? 1 : 4) - 0.3) return;
-  const next = Math.ceil(here + 0.02), at = cur.at + (next - cur.bar) * f.compas[cur.v]; if (at - ctx.currentTime > 0.25) return;
-  const old = cur, buf = await load(cur.id + v); if (!buf || cur !== old || paused || at - ctx.currentTime < 0.02) return;
-  begin(old.id, v, buf, next, at, 0.07); end(old, at - 0.05, v > old.v ? 0.12 : 0.6);
+  if (!cur || paused || busy || ctx.state !== 'running') return; const v = want(); if (v === cur.v) return; const urge = v === 'magia' || cur.v === 'magia', sube = urge || v > cur.v; if (!urge && ctx.currentTime - cur.at < (sube ? 2.5 : 9)) return;
+  busy = true; const old = cur, buf = await load(nombre(cur.id, v)); busy = false; if (!buf || cur !== old || paused || want() !== v) return;
+  const [falta] = pulso(0.12); if (falta > 1.1 && !urge) return; const at = ctx.currentTime + (urge ? Math.min(falta, 0.35) : falta), T = tema(old.id, v), sigue = memoria[v] ?? 0, desde = v === 'magia' ? 0 : T.frases.reduce((a, b) => (Math.abs(b - sigue) < Math.abs(a - sigue) ? b : a), 0);
+  memoria[old.v] = donde(old, at) % tema(old.id, old.v).dura; begin(old.id, v, buf, desde, at, sube ? 0.16 : 0.9); end(old, at - 0.05, sube ? 0.4 : 1.2);
+  if (sube && !urge) { const n = 40 + ((T.acordes[0][1] - 40) % 12 + 12) % 12; for (let i = 0; i < 5; i++) note('timbal', n, 0.1 + i * 0.09, Math.max(0, falta - (4 - i) * 0.075), i < 4 ? 0.3 : 1.2); }   // redoble que trae al villano
 }
 async function start(id, v = 0, from = 0, rise = 1.4) {
-  const mine = ++ticket; if (!ctx || sound.music === 'no') return; const buf = await load(id + v); if (!buf || mine !== ticket || song !== id || paused || cur) return;
-  begin(id, v, buf, from, ctx.currentTime + 0.12, rise); for (const k of levels(id)) load(id + k);
+  const mine = ++ticket; if (!ctx || sound.music === 'no') return; const buf = await load(nombre(id, v)); if (!buf || mine !== ticket || song !== id || paused || cur) return;
+  begin(id, v, buf, from, ctx.currentTime + 0.12, rise); TEMAS[id].forEach((T, k) => T && load(id + k)); if (id !== 'biblioteca') load('magia');
 }
 /** Pone un tema (si ya suena, lo deja seguir). */
-export function play(id) { if (song === id && !paused) return; hush(0.3); if (song !== id) stopMusic(0.8); song = id; paused = null; tense = 0; preload(id); if (!cur) start(id); }
+export function play(id) { if (song === id && !paused) return; hush(0.3); if (song !== id) stopMusic(0.8); song = id; paused = null; tense = 0; magic = false; memoria = {}; preload(id); if (!cur) start(id); }
 /** Apaga la música del todo. */
-export function stopMusic(fall = 0.6) { ticket++; song = paused = null; if (cur) { end(cur, 0, fall); cur = null; } }
+export function stopMusic(fall = 0.6) { ticket++; song = paused = null; magic = false; if (cur) { end(cur, 0, fall); cur = null; } }
 export function pauseMusic(on) {
-  if (on && song && !paused) { paused = cur ? { v: cur.v, bar: Math.max(0, Math.floor(bar())) } : { v: 0, bar: 0 }; ticket++; if (cur) { end(cur, 0, 0.25); cur = null; } } else if (!on && paused) { const p = paused; paused = null; start(song, p.v, p.bar, 0.5); }
+  if (on && song && !paused) { paused = cur ? { v: cur.v, pos: donde() } : { v: 0, pos: 0 }; ticket++; if (cur) { end(cur, 0, 0.25); cur = null; } } else if (!on && paused) { const p = paused; paused = null; start(song, p.v, p.pos, 0.5); }
 }
 /** 0 = pozo tranquilo, 1 = a punto de rebosar. */
 export function setTension(x) { tense = x; }
+/** El rato de magia tiene su propio tema; al acabar, vuelve el del cuento por donde iba. */
+export function setMagic(on) { magic = on; }
 
 /** Se llama al cambiar el volumen en los ajustes. */
 export function volume() {
@@ -89,14 +96,17 @@ function air(vol, from, to, len, wait = 0) {
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + len * 0.25); g.gain.linearRampToValueAtTime(0, t + len); s.connect(q).connect(g).connect(fxBus); s.start(t, Math.random() * 0.5, len + 0.02);
 }
 /** Los efectos usan el acorde que está sonando, para que nunca choquen con la música. */
-function now() { if (cur) { const f = FICHA[cur.id], b = ((bar() % f.compases) + f.compases) % f.compases; for (const [t, r, m] of f.acordes) if (t <= b + 0.02) chord = [r + (cur.v === 2 ? 1 : 0), m]; } return chord; }
+function now() { if (cur) { const p = donde(); for (const [t, r, m] of tema(cur.id, cur.v).acordes) if (t <= p + 0.05) chord = [r, m]; } return chord; }
+/** Y su pulso: devuelve [espera hasta el próximo cuarto de pulso, duración de ese cuarto]. Así cada jugada completa la melodía. */
+function ritmo() { if (!cur) return [0, 0.06]; const T = tema(cur.id, cur.v), p = donde(); let i = T.pulsos.findIndex((q) => q > p); if (i < 0) i = 0; const b = T.pulsos[i], a = T.pulsos[i - 1] ?? b - T.pulso, d = clampa((b - a + T.dura) % T.dura || T.pulso); let q = d / 4; while (q < 0.05) q *= 2; while (q > 0.11) q /= 2; const e = q - (((p - a) % q) + q) % q; return [e > 0.09 ? 0 : e, q]; }
+const clampa = (d) => Math.min(1.6, Math.max(0.2, d));
 const deg = (j, base = 60) => { const [r, m] = now(), T = [0, m ? 3 : 4, 7], o = Math.floor(j / 3); return base + ((r - base) % 12 + 12) % 12 + T[j - o * 3] + 12 * o; };
-const run = (inst, list, gap, vol, len, base) => list.forEach((j, i) => note(inst, deg(j, base), vol, i * gap, len, (i / list.length - 0.5) * 0.5));
+const run = (inst, list, gap, vol, len, base, wait = 0) => list.forEach((j, i) => note(inst, deg(j, base), vol, wait + i * gap, len, (i / list.length - 0.5) * 0.5));
 const seq = (n, from = 0) => Array.from({ length: n }, (_, i) => from + i);
 const FX = {
   grab: () => note('percusion', 77, 0.1, 0, 0.15), swap: () => note('percusion', 76, 0.07, 0, 0.12), stuck: () => note('percusion', 77, 0.2, 0, 0.2), land: () => note('percusion', 70, 0.05, 0, 0.1),
-  ignite: (n) => { run('arpa', seq(4, Math.min(5, n - 1)), 0.05, 0.5, 0.9); if (n > 1) note('celesta', deg(3 + Math.min(4, n), 72), 0.4, 0.2, 1); air(0.12, 500, 2400, 0.35); },
-  launch: (n) => run('celesta', seq(Math.min(4, n), 2), 0.06, 0.26, 0.7, 72), touchdown: () => { note('timbal', deg(0, 40), 0.26, 0, 0.7); air(0.08, 900, 300, 0.25); }, special: () => run('arpa', seq(7), 0.04, 0.42, 1),
+  ignite: (n) => { const [w, q] = ritmo(), c = Math.min(5, n - 1); run('arpa', seq(4, c), q, 0.5, 0.9, 60, w); note('celesta', deg(3 + c, 72), n > 1 ? 0.42 : 0.26, w + q * 4, 1.1); if (n > 1) run('glock', seq(Math.min(4, n), 2), q, 0.16, 1, 84, w + q * 4); air(0.12, 500, 2400, 0.35); },
+  launch: (n) => { const [w, q] = ritmo(); run('celesta', seq(Math.min(5, 2 + (n >> 2)), 2), q, 0.26, 0.8, 72, w); }, touchdown: () => { note('timbal', deg(0, 40), 0.26, 0, 0.7); air(0.08, 900, 300, 0.25); }, special: () => run('arpa', seq(7), 0.04, 0.42, 1),
   power: () => { run('arpa', seq(10), 0.045, 0.45, 1.2, 48); run('celesta', seq(4, 3), 0.09, 0.3, 1, 72); }, powerEnd: () => run('arpa', seq(6).reverse(), 0.07, 0.34, 1.2, 60), arm: () => { note('percusion', 77, 0.3, 0, 0.2); note('glock', deg(2, 84), 0.3, 0.03, 0.8); },
   rocket: () => { note('timbal', deg(0, 40), 0.6, 0, 0.9); air(0.5, 300, 5200, 0.75); run('arpa', seq(12), 0.035, 0.45, 1, 48); run('glock', seq(4, 2), 0.09, 0.24, 1.2, 84); },
   ready: () => { note('glock', deg(1, 84), 0.26, 0, 0.9); note('glock', deg(2, 84), 0.26, 0.12, 1.1); },
@@ -122,4 +132,4 @@ for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(
 document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });
 
 /** Solo para las pruebas. */
-export function status() { const d = new Float32Array(2048); meter?.getFloatTimeDomainData(d); return { song, version: cur?.v ?? null, compas: cur && ctx ? bar() : null, tense, paused: !!paused, remate: !!jingle, notas: !!notes, estado: ctx?.state, rms: Math.hypot(...d) / Math.sqrt(2048) }; }
+export function status() { const d = new Float32Array(2048); meter?.getFloatTimeDomainData(d); return { song, version: cur?.v ?? null, segundo: cur && ctx ? donde() : null, tense, magic, paused: !!paused, remate: !!jingle, notas: !!notes, estado: ctx?.state, rms: Math.hypot(...d) / Math.sqrt(2048) }; }

@@ -7,7 +7,9 @@ import { paper, stars, retrato } from './art.js';
 import { Shelf } from './shelf.js';
 import { WORLDS, BOOKS, RIVALS, LEVELS, JOURNEY, chapter } from './worlds.js';
 import { Narrador, CUENTOS } from './cuentos.js';
-import { wake, fx, play, preload, stopMusic, finale, setTension, pauseMusic, volume, sound, status, VOLUMEN } from './audio.js';
+import { wake, fx, play, preload, stopMusic, finale, setTension, setMagic, pauseMusic, volume, sound, status, VOLUMEN } from './audio.js';
+import { CREDITOS } from './creditos.js';
+import { TEMAS } from './partitura.js';
 
 const $ = (id) => document.getElementById(id), INKY = { col: '#403020' };
 const clock = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
@@ -96,7 +98,7 @@ function frame(now) {
       idle += dt;
     }
     // cuanto más lleno el pozo, más rápida y tensa la música
-    setTension(Math.max(L.pressure, L.rush > 0 ? 0.75 : 0, L.ink > 0 ? 0.5 : 0)); sting -= dt;
+    setTension(Math.max(L.pressure, L.rush > 0 ? 0.75 : 0, L.ink > 0 ? 0.5 : 0)); setMagic(!!L.active); sting -= dt;
     if ((alarmT -= dt) < 0 && L.alarm > 0) { fx('alarm'); alarmT = 1 - L.alarm * 0.6; }
     // en las dos primeras etapas, si no pasa nada en un rato, se enseña una jugada
     if (game.stage < 2 && save.level !== 'pesadilla' && idle > 3.5 && !L.held) { if (!hint || !hint.S.cols[hint.c]?.[hint.i] || Math.floor(idle * 2) !== hint.k) { hint = helpBot.best(); if (hint) hint.k = Math.floor(idle * 2); } } else hint = null;
@@ -235,9 +237,17 @@ function row(y, name, list, cur, set, ink = { out: DARK, col: '#ffe868' }) {
     draw(g, on) { text(g, name, 12, y, ink); panel(g, 38, y + 11, 116, 23); text(g, list[i][1], 96, y + 19, { out: DARK, at: 'c' }); button(g, this.x, this.y, this.w, this.h, '>', { down: on }); } }];
 }
 
+/** Las orquestas que tocan la música, cuento a cuento. */
+let quien = 0;
+function creditos(from) {
+  const list = Object.keys(CREDITOS), id = list[quien % list.length], go = (d) => { quien = (quien + d + list.length) % list.length; open(() => creditos(from), true); if (from !== 'pause') play(TEMAS[list[quien]] && list[quien] !== 'magia' ? list[quien] : 'biblioteca'); }, out = () => { if (from !== 'pause') play('biblioteca'); open(() => options(from)); }, n = { biblioteca: 'Biblioteca', magia: 'Magia y finales' }[id] || WORLDS[id].short || WORLDS[id].name;
+  return { cuento: from === 'pause' ? L.world.id : 'biblioteca', back: out, items: [back(out), { x: 10, y: 226, w: 40, h: 26, label: '<', say: 'Anterior', act: () => go(-1) }, { x: 142, y: 226, w: 40, h: 26, label: '>', say: 'Siguiente', act: () => go(1) }], view(g) { scene.tira(g, 'Quién toca'); },
+    paint(g) { woods(g); head(g, 'Quién toca'); paper(g, 6, 27, 180, 194); text(g, n, 96, 34, { col: '#a01830', at: 'c' }); let y = 49; for (const [k, obra, toca, lic] of CREDITOS[id]) { text(g, k, 14, y, { col: '#806040' }); y += 11; for (const [t, c] of [[obra, '#403020'], [toca, '#285890'], [lic, '#806040']]) for (const l of wrap(t, 164)) { text(g, l, 14, y, { col: c }); y += 10; } y += 5; } text(g, `${(quien % list.length) + 1} de ${list.length}`, 96, 236, { out: DARK, at: 'c' }); } };
+}
+
 function options(from = 'home') {
   const re = () => { Object.assign(sound, { fx: save.fx, music: save.music }); volume(); store(); if (game) L.free = save.free; open(() => options(from), true); }, loud = [['no', 'Apagado'], ['bajo', 'Bajo'], ['medio', 'Medio'], ['alto', 'Alto']], set = (k) => (v) => { save[k] = v; re(); if (k === 'fx') fx('ready'); }, b = (k) => (v) => { save[k] = v === 'si'; re(); }, out = () => (from === 'pause' ? open(pauseMenu) : goLibrary());
-  return { cuento: from === 'pause' ? L.world.id : 'biblioteca', back: out, items: [back(out), ...row(40, 'Mover fichas', [['si', 'Todas direcciones'], ['no', 'Arriba y abajo']], save.free ? 'si' : 'no', b('free')), ...row(88, 'Música', loud, save.music, set('music')), ...row(136, 'Efectos', loud, save.fx, set('fx')), { x: 36, y: 216, w: 120, h: 28, label: 'Listo', skin: 'red', act: out }],
+  return { cuento: from === 'pause' ? L.world.id : 'biblioteca', back: out, items: [back(out), ...row(40, 'Mover fichas', [['si', 'Todas direcciones'], ['no', 'Arriba y abajo']], save.free ? 'si' : 'no', b('free')), ...row(88, 'Música', loud, save.music, set('music')), ...row(136, 'Efectos', loud, save.fx, set('fx')), { x: 36, y: 184, w: 120, h: 24, label: 'Quién toca', skin: 'grey', act: () => open(() => creditos(from)) }, { x: 36, y: 216, w: 120, h: 28, label: 'Listo', skin: 'red', act: out }],
     paint(g) { if (from !== 'pause') woods(g); head(g, 'Ajustes'); },
     dice: `${save.free ? 'También cambias fichas de columna.' : 'Cada ficha se queda en su columna.'}`, view(g) { scene.tira(g, 'Ajustes'); } };
 }

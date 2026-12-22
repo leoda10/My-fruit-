@@ -2,21 +2,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { statSync, existsSync, readFileSync } from 'node:fs';
-import { FICHA, PRE, PASO, TOQUES } from '../js/partitura.js';
+import { TEMAS, PRE, PASO, TOQUES } from '../js/partitura.js';
 import { BOOKS } from '../js/worlds.js';
 
-const file = (n) => new URL(`../audio/${n}.mp3`, import.meta.url);
+const file = (n) => new URL(`../audio/${n}.mp3`, import.meta.url), nombre = (id, v) => (id === 'magia' ? id : id + v);
+const todos = () => Object.entries(TEMAS).flatMap(([id, l]) => l.map((T, v) => [nombre(id, v), T]).filter(([, T]) => T));
 
-test('cada libro tiene su música en tres intensidades, cada una más rápida', () => {
-  for (const id of BOOKS) {
-    const f = FICHA[id]; assert.ok(f, id); const [a, b, c] = f.compas; assert.ok(a > b && b > c && c > 0, id);
-    for (const v of [0, 1, 2]) { assert.ok(existsSync(file(id + v)), id + v); assert.ok(statSync(file(id + v)).size < 1.5e6, id + v); }
-  }
-  assert.ok(FICHA.biblioteca.compas[0] > 0 && existsSync(file('biblioteca0')));
+test('cada libro tiene música de calma y tema de villano, y hay tema de biblioteca y de magia', () => {
+  for (const id of BOOKS) { const l = TEMAS[id]; assert.ok(l?.[0], id); const v = l.filter(Boolean); assert.ok(v.length >= 2, id); assert.equal(v[0].entra, 0, id); v.forEach((T, i) => i && assert.ok(T.entra > v[i - 1].entra && T.entra < 0.9, id)); }
+  assert.ok(TEMAS.biblioteca[0] && TEMAS.magia[0]);
+  for (const [n, T] of todos()) { assert.ok(existsSync(file(n)), n); assert.ok(statSync(file(n)).size < 1.6e6, n); assert.ok(T.dura > 12 && T.dura < 130, n); }
 });
 
-test('los acordes empiezan en el compás 0, van en orden y caben en el tema', () => {
-  for (const [id, f] of Object.entries(FICHA)) { assert.equal(f.acordes[0][0], 0, id); f.acordes.forEach(([t, r, m], i) => { assert.ok(t < f.compases && r >= 0 && r < 12 && (m === 0 || m === 1), id); if (i) assert.ok(t > f.acordes[i - 1][0], id); }); }
+test('pulsos, frases y acordes van en orden y caben en el tema', () => {
+  for (const [n, T] of todos()) {
+    for (const k of ['pulsos', 'frases']) { assert.ok(T[k].length > 1 && T[k][0] < 1, n + k); T[k].forEach((t, i) => assert.ok(t >= 0 && t < T.dura && (!i || t > T[k][i - 1]), n + k + i)); }
+    assert.equal(T.acordes[0][0], 0, n); T.acordes.forEach(([t, r, m], i) => assert.ok(t < T.dura && r >= 0 && r < 12 && (m === 0 || m === 1) && (!i || t > T.acordes[i - 1][0]), n + i));
+  }
 });
 
 test('están los remates y las notas de los efectos', () => {

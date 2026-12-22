@@ -57,6 +57,7 @@ GL[':'] = [0x24 << 3]; GL['\u0131'] = [0x44, 0x7c, 0x40].map((v) => v << 3);
 const over = (ch, base, dots) => { const c = [...GL[base]], m = Math.floor((c.length - 1) / 2); for (const [x, y] of dots) c[Math.max(0, Math.min(c.length - 1, m + x))] |= 1 << (y + 3); GL[ch] = c; };
 [['á', 'a'], ['é', 'e'], ['í', '\u0131'], ['ó', 'o'], ['ú', 'u']].forEach(([a, b]) => over(a, b, [[0, 1], [1, 0]]));
 [['Á', 'A'], ['É', 'E'], ['Í', 'I'], ['Ó', 'O'], ['Ú', 'U']].forEach(([a, b]) => over(a, b, [[0, -2], [1, -3]]));
+for (const [a, b] of [['ë', 'e'], ['ü', 'u'], ['ö', 'o']]) over(a, b, [[-1, 0], [1, 0]]); over('ř', 'r', [[-1, 0], [0, 1], [1, 0]]);
 over('ñ', 'n', [[-1, 1], [0, 0], [1, 1], [2, 0]]); over('Ñ', 'N', [[-1, -2], [0, -3], [1, -2], [2, -3]]);
 const flip = (c) => c.map((v) => { let r = 0; for (let y = 0; y < 7; y++) if (v & (1 << (y + 3))) r |= 1 << (9 - y); return r; });
 GL['¡'] = flip(GL['!']); GL['¿'] = flip(GL['?']).reverse(); GL['×'] = [0x22, 0x14, 0x08, 0x14, 0x22].map((v) => v << 3); GL['·'] = [8 << 3]; GL['…'] = [0x40, 0, 0x40, 0, 0x40].map((v) => v << 3);
@@ -130,7 +131,7 @@ export function meter(g, x, y, w, h, k, cols = ['#38d8f0', '#1878d0'], n = 10) {
 // ------------------------------------------------------------ fichas de 20×20
 // Media ficha (8×16): la otra mitad es su espejo. c luz, a color, b sombra, w blanco, E/k ojo y boca.
 const HALF = {
-  cohete: '.......r ......rr .....rrr ....crrr ....yyyy ....cwaa ....cwaa ....caee ....caei ....caee ..r.cwaa .rr.yyyy .rrrcwaa .rr.bbbb .....yyy ......yr',
+  cohete: '.......r ......rr .....rrr ....rrrr ....yyyy ...cwwaa ...cwaee ...cwaei ...cwaee ..rcwwaa .rrcwwaa .rryyyyy .rr.rrrr .r...yyo ......yy .......y',
   foam: '........ ...ccc.. ..cwwac. .cwwaaac .cwaaaac .caaaaab ..caaabc ...cbbca ..cwac.c .cwwaac. .cwaaaac .caaaaab .baaaab. ..bbbb.. ........ ........',
   globo: '..a....a ..ba..ca ....ccaa .a.caaaa .baaaaaa ..caaaaa ..caaEaa acaaakaa .caaaaak ..cwwwww ..cwwwww .baawwww .a.bwwww ...bbaaa ..ab..ba ..b....b',
   pulpo: '........ ....cccc ..ccwaaa ..cwaaaa .caaaaaa .caaaaaa .caaEaaa .caakaaa .caaaaak ..caaaaa ..baaaaa .baababa ba.ba.ba ba.ba.ba .b..b..b ........',
@@ -143,7 +144,7 @@ export const COL = {
   rosa: [['#e878c8', '#b02890', '#601060'], ['#ffe0f8', '#ffa0d8', '#d85098']], blanco: [['#b0c8d8', '#7088a8', '#384868'], ['#ffffff', '#f8ecd8', '#b8a080']],
   verde: [['#60c868', '#188040', '#084028'], ['#e0ff90', '#98e038', '#409820']], lila: [['#8070e0', '#4830a8', '#201060'], ['#e0c8ff', '#a878f0', '#6840b8']],
   azul: [['#58a0f0', '#1850b8', '#082868'], ['#c8f8ff', '#58d0f8', '#1890d0']], foam: [['#a8d8e0', '#5890a0', '#305868'], ['#ffffff', '#c8f0f8', '#80b8c8']],
-  cohete: [['#8088f0', '#3038a8', '#141858'], ['#ffffff', '#f8ecd8', '#b89878']], globo: [['#ffe078', '#e0a018', '#885008'], ['#ffd098', '#ff7828', '#b83808']], pulpo: [['#a0a8b8', '#505870', '#282c40'], ['#ffb0c0', '#f04078', '#a01850']],
+  cohete: [['#90b8ff', '#3c58d8', '#181c70'], ['#ffffff', '#f4f0ff', '#a8b0d8']], globo: [['#ffe078', '#e0a018', '#885008'], ['#ffd098', '#ff7828', '#b83808']], pulpo: [['#a0a8b8', '#505870', '#282c40'], ['#ffb0c0', '#f04078', '#a01850']],
 };
 const tiles = new Map(), INK = { w: '#ffffff', k: DARK, y: '#ffd838', g: '#38b048', n: '#a06030', s: '#ffd8b0', p: '#ff98b8', i: '#a8e8f8', r: '#e83048', f: '#fff0c8', d: '#a8b0c0', e: '#505870', m: '#683c1c', o: '#d09058', E: DARK, l: null };
 let book = 'caperucita';

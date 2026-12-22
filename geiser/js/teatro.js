@@ -154,7 +154,7 @@ export class Teatro {
   /** Dibuja en g (coordenadas de consola, W×H). f: píxeles de 3D por píxel de consola. */
   draw(g, W, H, f) {
     const L = this.L, S = (this.S = L.sheets.get(this.id)), Q = this.o?.duelo ? DUELO : SITIO; if (!S) return; if (!L.ok) { this.plano(g, W, H); return; }
-    L.resize(Math.round(W * f), Math.round(H * f)); const t = this.t, o = this.o || {}, T = CUENTOS[this.id], tall = clamp((H - 150) / 100); this.zoom = 1 + tall * 0.24; const ty = -(H / 2 - 33 - tall * 14) - (o.baja || 0), sx = (o.duelo ? 27 : 0), cam = still ? 0 : Math.sin(t * 0.42) * 26, p = (k) => this.p[k]?.k || 0; L.look([sx + cam, ty - 66 - tall * 44 + (still ? 0 : Math.sin(t * 0.31) * 7), D], [sx, ty, 0], W, H, D);
+    L.resize(Math.round(W * f), Math.round(H * f)); const aleja = Math.max(1, 140 / H), W0 = W, H0 = H; W *= aleja; H *= aleja; const t = this.t, o = this.o || {}, T = CUENTOS[this.id], tall = clamp((H - 150) / 100); this.zoom = 1 + tall * 0.24; const ty = -(H / 2 - 33 - tall * 14) - (o.baja || 0), sx = (o.duelo ? 27 : 0), cam = still ? 0 : Math.sin(t * 0.42) * 26, p = (k) => this.p[k]?.k || 0; L.look([sx + cam, ty - 66 - tall * 44 + (still ? 0 : Math.sin(t * 0.31) * 7), D], [sx, ty, 0], W, H, D);
     const m = this.luz, flash = this.rayo > 0.5 ? 0.9 : 0; L.clear(0.05, 0.05, 0.1); this.sombra = [];
     const U = { mood: m, amb: [0.62 + flash, 0.61 + flash, 0.66 + flash], l1: [-46 + Math.sin(t * 2.3) * 3, -96, 130], c1: [0.62, 0.5, 0.36], l2: [0.5, -0.7, 0.8], c2: [0.16, 0.18, 0.26], bump: 0 }, A = S.at;
     // cielo, astros y nubes colgadas de hilos
@@ -183,7 +183,7 @@ export class Teatro {
     for (const q of this.chorro) { this.dado(q.c ? 'k' + q.c : 'i' + BOOKS[q.b], q.x, q.y, q.z, 15); this.dado('mluz', q.x - q.vx * 0.07, q.y - q.vy * 0.07, q.z - 1, 2.5); } for (const q of this.chispas) this.dado('mluz', q.x, q.y, q.z, 2.4); L.flush(S, { mode: 2 });
     if (T ? m > 0.25 : true) { const a = T ? (m - 0.25) * 0.9 : 0.75 + Math.sin(t * 2) * 0.12; this.dado('halo', T ? -58 : 0, T ? techo * (0.42 + clamp((m + 0.25) / 1.25) * 0.5) : -46, T ? -100 : -46, T ? 230 : 190, T ? 190 : 210, a); L.flush(S, { mode: 3 }); }
     if (o.magia > 0.05) { this.dado('halo', sx - 8, -50, 10, 280, 250, o.magia * (0.75 + Math.sin(t * 5) * 0.12)); L.flush(S, { mode: 3 }); for (let i = 0; i < 26 * o.magia; i++) { const z = (t * (0.35 + (i % 5) * 0.09) + i * 0.37) % 1; this.dado('mluz', sx - 90 + ((i * 47) % 180) + Math.sin(t * 2 + i) * 5, 4 - z * 150, 20 - (i % 7) * 12, 3.4 * (1 - z) + 0.6); } L.flush(S, { mode: 2 }); }
-    g.drawImage(L.c, 0, 0, W, H);
+    g.drawImage(L.c, 0, 0, W0, H0);
   }
   /** Sin WebGL: las mismas piezas, en plano. */
   plano(g, W, H) {
