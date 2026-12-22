@@ -8,7 +8,7 @@ import { Shelf } from './shelf.js';
 import { WORLDS, BOOKS, RIVALS, LEVELS, JOURNEY, chapter } from './worlds.js';
 import { Narrador, CUENTOS } from './cuentos.js';
 import { wake, fx, play, preload, stopMusic, finale, setTension, setMagic, pauseMusic, volume, sound, status, VOLUMEN } from './audio.js';
-import { CREDITOS } from './creditos.js';
+import { CREDITOS, AUTOR } from './creditos.js';
 import { TEMAS } from './partitura.js';
 
 const $ = (id) => document.getElementById(id), INKY = { col: '#403020' };
@@ -242,7 +242,7 @@ let quien = 0;
 function creditos(from) {
   const list = Object.keys(CREDITOS), id = list[quien % list.length], go = (d) => { quien = (quien + d + list.length) % list.length; open(() => creditos(from), true); if (from !== 'pause') play(TEMAS[list[quien]] && list[quien] !== 'magia' ? list[quien] : 'biblioteca'); }, out = () => { if (from !== 'pause') play('biblioteca'); open(() => options(from)); }, n = { biblioteca: 'Biblioteca', magia: 'Magia y finales' }[id] || WORLDS[id].short || WORLDS[id].name;
   return { cuento: from === 'pause' ? L.world.id : 'biblioteca', back: out, items: [back(out), { x: 10, y: 226, w: 40, h: 26, label: '<', say: 'Anterior', act: () => go(-1) }, { x: 142, y: 226, w: 40, h: 26, label: '>', say: 'Siguiente', act: () => go(1) }], view(g) { scene.tira(g, 'Quién toca'); },
-    paint(g) { woods(g); head(g, 'Quién toca'); paper(g, 6, 27, 180, 194); text(g, n, 96, 34, { col: '#a01830', at: 'c' }); let y = 49; for (const [k, obra, toca, lic] of CREDITOS[id]) { text(g, k, 14, y, { col: '#806040' }); y += 11; for (const [t, c] of [[obra, '#403020'], [toca, '#285890'], [lic, '#806040']]) for (const l of wrap(t, 164)) { text(g, l, 14, y, { col: c }); y += 10; } y += 5; } text(g, `${(quien % list.length) + 1} de ${list.length}`, 96, 236, { out: DARK, at: 'c' }); } };
+    paint(g) { woods(g); head(g, 'Quién toca'); paper(g, 6, 27, 180, 194); text(g, n, 96, 34, { col: '#a01830', at: 'c' }); let y = 51; for (const [k, obra, lic] of CREDITOS[id]) { text(g, k, 14, y, { col: '#806040' }); y += 11; for (const l of wrap(obra + (lic ? ` · ${lic}` : ''), 164)) { text(g, l, 14, y, INKY); y += 10; } y += 5; } AUTOR.forEach((l, i) => text(g, l, 96, 172 + i * 11, { col: i ? '#806040' : '#285890', at: 'c' })); text(g, `${(quien % list.length) + 1} de ${list.length}`, 96, 236, { out: DARK, at: 'c' }); } };
 }
 
 function options(from = 'home') {

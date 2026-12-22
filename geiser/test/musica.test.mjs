@@ -17,7 +17,7 @@ test('cada libro tiene música de calma y tema de villano, y hay tema de bibliot
 test('pulsos, frases y acordes van en orden y caben en el tema', () => {
   for (const [n, T] of todos()) {
     for (const k of ['pulsos', 'frases']) { assert.ok(T[k].length > 1 && T[k][0] < 1, n + k); T[k].forEach((t, i) => assert.ok(t >= 0 && t < T.dura && (!i || t > T[k][i - 1]), n + k + i)); }
-    assert.equal(T.acordes[0][0], 0, n); T.acordes.forEach(([t, r, m], i) => assert.ok(t < T.dura && r >= 0 && r < 12 && (m === 0 || m === 1) && (!i || t > T.acordes[i - 1][0]), n + i));
+    assert.equal(T.acordes[0][0], 0, n); T.acordes.forEach(([t, r, m], i) => assert.ok(t < T.dura && r >= 0 && r < 12 && [0, 1, 2].includes(m) && (!i || t > T.acordes[i - 1][0]), n + i));
   }
 });
 

@@ -100,7 +100,7 @@ function now() { if (cur) { const p = donde(); for (const [t, r, m] of tema(cur.
 /** Y su pulso: devuelve [espera hasta el próximo cuarto de pulso, duración de ese cuarto]. Así cada jugada completa la melodía. */
 function ritmo() { if (!cur) return [0, 0.06]; const T = tema(cur.id, cur.v), p = donde(); let i = T.pulsos.findIndex((q) => q > p); if (i < 0) i = 0; const b = T.pulsos[i], a = T.pulsos[i - 1] ?? b - T.pulso, d = clampa((b - a + T.dura) % T.dura || T.pulso); let q = d / 4; while (q < 0.05) q *= 2; while (q > 0.11) q /= 2; const e = q - (((p - a) % q) + q) % q; return [e > 0.09 ? 0 : e, q]; }
 const clampa = (d) => Math.min(1.6, Math.max(0.2, d));
-const deg = (j, base = 60) => { const [r, m] = now(), T = [0, m ? 3 : 4, 7], o = Math.floor(j / 3); return base + ((r - base) % 12 + 12) % 12 + T[j - o * 3] + 12 * o; };
+const deg = (j, base = 60) => { const [r, m] = now(), T = m === 2 ? [0, 7] : [0, m ? 3 : 4, 7], n = T.length, o = Math.floor(j / n); return base + ((r - base) % 12 + 12) % 12 + T[j - o * n] + 12 * (n === 2 && o > 2 ? 2 : o); };   // m = 2: sin tercera
 const run = (inst, list, gap, vol, len, base, wait = 0) => list.forEach((j, i) => note(inst, deg(j, base), vol, wait + i * gap, len, (i / list.length - 0.5) * 0.5));
 const seq = (n, from = 0) => Array.from({ length: n }, (_, i) => from + i);
 const FX = {
