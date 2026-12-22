@@ -1,0 +1,141 @@
+// node --test geiser/test/logic.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Logic } from '../js/logic.js';
+import { Bot } from '../js/bot.js';
+import { WORLDS, JOURNEY, RIVALS, KINDS } from '../js/worlds.js';
+
+const seeded = (s) => () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+/** Pozo con las columnas dadas (abajo primero) y sin lluvia. */
+function board(cols, world = WORLDS.laguna, opts = {}) {
+  const L = new Logic({ world, rng: seeded(7), ...opts });
+  L.ground.cols = L.ground.cols.map((_, c) => [...(cols[c] || '')].map((k) => { const b = L.block(c, KINDS[+k]); b.s = L.ground; return b; }));
+  L.spawnT = 1e9;
+  return L;
+}
+const run = (L, s) => { for (let t = 0; t < s && !L.over; t += 1 / 60) L.step(1 / 60); };
+const count = (L) => L.all().reduce((n, S) => n + L.size(S), 0) + L.loose.length;
+
+test('el pozo empieza sin tríos hechos', () => {
+  for (const [k, world] of Object.entries(WORLDS)) for (let s = 1; s < 30; s++) assert.equal(new Logic({ world, rng: seeded(s) }).lines({ ...board([]).ground, ...new Logic({ world, rng: seeded(s) }).ground }).length, 0, k);
+});
+
+test('un trío en columna levanta lo de encima y sale del pozo', () => {
+  const L = board(['0010', '1', '2']);
+  L.grab(0.5, 2.5); L.drag(0.5, 3.5);
+  assert.equal(L.rafts.length, 1);
+  assert.equal(L.size(L.rafts[0]), 4);
+  assert.equal(L.held !== null, true);
+  run(L, 6);
+  assert.equal(L.stats.launched, 4);
+  assert.equal(count(L), 2);
+});
+
+test('un trío en fila levanta las tres columnas', () => {
+  const L = board(['01', '02', '10']);
+  L.grab(2.5, 1.5); L.drag(2.5, 0.5);
+  assert.deepEqual(L.rafts[0].cols.map((c) => c.length), [2, 2, 2, 0, 0, 0, 0]);
+});
+
+test('modo vertical: el bloque no cambia de columna; modo libre: sí', () => {
+  for (const free of [false, true]) {
+    const L = board(['0', '1'], WORLDS.laguna, { free });
+    const b = L.grab(0.5, 0.5);
+    L.drag(1.5, 0.5);
+    assert.equal(b.c, free ? 1 : 0);
+  }
+});
+
+test('modo libre: hacia una columna más baja, el bloque cae encima', () => {
+  const L = board(['012', '3']);
+  const b = L.grab(0.5, 2.5);
+  L.drag(1.5, 2.5);
+  assert.deepEqual([b.c, L.ground.cols[0].length, L.ground.cols[1].length], [1, 2, 2]);
+});
+
+test('el segundo empujón en el aire suma cadena y velocidad', () => {
+  const L = board(['000' + '1121'], WORLDS.barco);
+  L.check(L.ground);
+  run(L, 0.4);
+  const R = L.rafts[0], v = R.v, y = R.y;
+  L.grab(0.5, y + 5.5); L.drag(0.5, y + 6.5);
+  assert.equal(R.boosts, 2);
+  assert.ok(R.v > v);
+  assert.equal(L.stats.boosts, 1);
+});
+
+test('un grupo pesado vuelve a caer y su espuma se convierte en criaturas', () => {
+  const L = board(['0123123', '0231231', '0312312'], WORLDS.barco);
+  L.check(L.ground);
+  run(L, 0.2);
+  assert.equal(L.rafts.length, 1);
+  run(L, 8);
+  assert.equal(L.rafts.length, 0);
+  assert.equal(L.stats.launched + count(L), 21);
+  assert.ok(L.ground.cols.flat().every((b) => !b.foam));
+});
+
+test('una columna llena acaba la partida, y se salva si se vacía a tiempo', () => {
+  const L = board(['12312312312']);
+  run(L, WORLDS.laguna.grace - 0.5);
+  assert.equal(L.over, false);
+  L.ground.cols[0].pop();
+  run(L, 0.1);
+  assert.equal(L.full[0], 0);
+  const M = board(['12312312312']);
+  run(M, WORLDS.laguna.grace + 0.5);
+  assert.equal(M.over, true);
+});
+
+test('en cada mundo el chorro se porta como dice su nota', () => {
+  const rise = (id, cols) => { const L = board(cols, WORLDS[id]); L.check(L.ground); const n = count(L); run(L, 10); return L.stats.launched / n; };
+  const row = ['0121', '0212', '0121'], col = ['0001212'];
+  assert.ok(rise('hielo', row) > rise('hielo', col));
+  assert.ok(rise('chimeneas', col) > rise('chimeneas', row));
+  assert.equal(rise('barco', ['01212', '02121', '01212']), 0);
+});
+
+test('globo y pulpo', () => {
+  const L = board(['12', '12', '12', '1']);
+  L.ground.cols[1][0].special = 'globo';
+  L.grab(1.5, 0.5);
+  assert.equal(L.size(L.rafts[0]), 6);
+  const M = board(['01', '02', '20', '1']);
+  M.ground.cols[1][1].special = 'pulpo';
+  M.grab(1.5, 1.5);
+  assert.ok(M.ground.cols.flat().every((b) => !b.special));
+});
+
+test('los poderes necesitan el frasco lleno y duran diez segundos', () => {
+  for (const power of ['calma', 'brio', 'marea']) {
+    const L = board(['01', '12'], WORLDS.laguna, { power });
+    assert.equal(L.usePower(), false);
+    L.meter = 1;
+    assert.equal(L.usePower(), true);
+    run(L, 9.5); assert.ok(L.active);
+    run(L, 1); assert.equal(L.active, null);
+  }
+});
+
+test('partidas largas: no se pierden ni duplican bloques y cada uno sabe dónde está', () => {
+  for (const [k, world] of Object.entries(WORLDS)) {
+    const rng = seeded(k.length * 31), L = new Logic({ world, rng }), bot = new Bot(L, 0.5, rng);
+    for (let i = 0; i < 60 * 90 && !L.over; i++) {
+      L.step(1 / 60); bot.update(1 / 60);
+      L.fast = i % 900 < 200;
+      if (i % 40 === 0) L.grab(rng() * L.W, rng() * 11);
+      if (i % 7 === 0) L.drag(rng() * L.W, rng() * 11);
+      if (i % 40 === 35) L.release();
+      if (i % 500 === 0) L.receive(5);
+      if (i % 10) continue;
+      const ids = new Set();
+      for (const S of L.all()) S.cols.forEach((col, c) => col.forEach((b) => { assert.equal(b.s, S, k); assert.equal(b.c, c, k); assert.ok(!ids.has(b.id)); ids.add(b.id); }));
+      assert.ok(L.rafts.every((R) => Number.isFinite(R.y) && Number.isFinite(R.v)));
+    }
+    assert.ok(L.stats.launched > 0, k);
+  }
+});
+
+test('el viaje solo usa mundos y rivales que existen', () => {
+  for (const s of JOURNEY) { assert.ok(WORLDS[s.world]); if (s.rival) assert.ok(RIVALS[s.rival]); assert.ok(s.rival || s.n > 0); }
+});
