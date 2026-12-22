@@ -3,20 +3,22 @@ import { Logic } from './logic.js';
 import { Bot } from './bot.js';
 import { Scene, TW, TOP } from './scene.js';
 import { text, para, word, panel, button, tile, wrap, DARK } from './pixel.js';
-import { cover, paper, stars, lock, villain } from './art.js';
+import { paper, stars, lock, villain } from './art.js';
+import { Shelf, spineRect } from './shelf.js';
 import { WORLDS, BOOKS, POWERS, RIVALS, LEVELS, JOURNEY, chapter } from './worlds.js';
-import { wake, fx, play, setTension, pauseMusic, sound, status } from './audio.js';
+import { wake, fx, play, preload, stopMusic, finale, setTension, pauseMusic, volume, sound, status, VOLUMEN } from './audio.js';
 
 const $ = (id) => document.getElementById(id), INKY = { col: '#403020' };
 const clock = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 
 // ------------------------------------------------------------ guardado
 const KEY = 'geiser-2', LV = Object.keys(LEVELS);
-const save = { stars: [], level: 'dificil', free: true, power: 'brio', book: BOOKS[0], best: {}, home: 0, fx: true, music: true };
+const save = { stars: [], level: 'dificil', free: true, power: 'brio', book: BOOKS[0], best: {}, home: 0, fx: 'medio', music: 'medio' };
 try { const { free = true, power = 'brio' } = JSON.parse(localStorage.getItem('geiser-1')) || {}; Object.assign(save, { free, power }, JSON.parse(localStorage.getItem(KEY)) || {}); } catch { /* sin guardado */ }
 if (!WORLDS[save.book]) save.book = BOOKS[0];
 if (!LEVELS[save.level]) save.level = 'dificil';
 if (!POWERS[save.power]) save.power = 'brio';
+for (const k of ['fx', 'music']) if (!(save[k] in VOLUMEN)) save[k] = save[k] === false ? 'no' : 'medio';   // antes solo había sí o no
 Object.assign(sound, { fx: save.fx, music: save.music });
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* sin guardado */ } };
 const starsOf = (i) => save.stars[i] || 0, openTo = (i) => i === 0 || starsOf(i) > 0 || starsOf(i - 1) > 0;   // un capítulo se abre al superar el anterior
@@ -25,11 +27,12 @@ const next = () => { const i = JOURNEY.findIndex((_, i) => !starsOf(i)); return 
 // ------------------------------------------------------------ partida
 const scene = new Scene($('view'), $('touch'));
 let L, game = null, foe = null, foeBot = null, state = 'menu', helpBot = null, hint = null, idle = 0, cursor = null, endT = 0, wasReady = false, alarmT = 0, readyT = 0, talk = [], sting = 0, fade = 0;
+const shelf = new Shelf(); shelf.info = (id) => { const i = BOOKS.indexOf(id) * 3; return { open: openTo(i), stars: [0, 1, 2].filter((k) => starsOf(i + k)).length }; };
 let page = null, focus = 0, down = null, showFocus = false;   // página de menú abierta
 
 /** Sale de la partida y deja el libro elegido sobre la mesa. */
 function idleAt(id) {
-  L = new Logic({ world: WORLDS[id] }); game = foe = foeBot = hint = cursor = null; state = 'menu'; talk = []; scene.reset(); scene.setWorld(L.world); setTension(0); pauseMusic(false);
+  L = new Logic({ world: WORLDS[id] }); game = foe = foeBot = hint = cursor = null; state = 'menu'; talk = []; scene.reset(); scene.setWorld(L.world); setTension(0);
 }
 
 /** cfg: { world, goal, n, time, rival, text, tip, stage } */
@@ -39,7 +42,7 @@ function start(cfg) {
   helpBot = new Bot(L); foe = cfg.goal === 'rival' ? new Logic({ world, power: 'brio', level }) : null; foeBot = foe && new Bot(foe, level.think);
   game = cfg; state = 'play'; hint = cursor = null; idle = sting = 0; wasReady = false; keyHeld = false; readyT = 1.5; page = null; fade = 1; fx('page');
   setFast(false); talk = []; if (cfg.goal === 'rival' || !(cfg.stage % 3)) speak('foe', V.line, 5); if (cfg.tip) speak('nilo', cfg.tip, 7);
-  scene.reset(); scene.setWorld(world); play(world.song); setTension(0); pauseMusic(false); say(cfg.text || '');
+  scene.reset(); scene.setWorld(world); play(world.id); setTension(0); say(cfg.text || '');
 }
 function speak(who, s, t = 3) { talk.push({ who, s, t }); }
 /** Interrumpe lo que se esté diciendo. */
@@ -90,6 +93,7 @@ function frame(now) {
     if (game.stage < 2 && save.level !== 'pesadilla' && idle > 3.5 && !L.held) { if (!hint || !hint.S.cols[hint.c]?.[hint.i] || Math.floor(idle * 2) !== hint.k) { hint = helpBot.best(); if (hint) hint.k = Math.floor(idle * 2); } } else hint = null;
     const ready = L.meter >= 1 && !L.active; $('power').classList.toggle('lit', ready); if (ready && !wasReady) fx('ready'); wasReady = ready;
   } else if (state === 'end' && (endT -= dt) < 0) { state = 'result'; open(result); }
+  if (page?.shelf) shelf.update(dt, page.door);
   if (game) { p = progress(); if (state === 'play') { if (L.over || p.fail) finish(false); else if (p.done) finish(true); } }
   scene.draw(state === 'pause' ? 0 : dt, L, {
     board: !!game, dim: !!page && !!game, menu: !!page, hall: page?.hall, nh: page?.nh, nx: page?.nx, hud: game && state !== 'result' ? p : null, foe, who: game || page?.who ? L.world.villain : null, talk: state === 'result' || page?.talk === false ? null : talk[0], hint, fade,
@@ -99,8 +103,8 @@ function frame(now) {
 }
 
 function finish(win) {
-  L.release(); state = 'end'; endT = 1.6; game.win = win; hint = null; setFast(false); talk = [{ who: 'foe', s: villainOf()[win ? 'lose' : 'win'], t: 99 }]; $('power').classList.remove('lit');
-  setTension(0); fx(win ? 'win' : 'lose'); scene.feel(win ? 'alegre' : 'susto', 99); scene.foeFeel(win ? 'susto' : 'alegre', 99);
+  L.release(); state = 'end'; endT = 1.6; game.win = win; hint = null; finale(win); setFast(false); talk = [{ who: 'foe', s: villainOf()[win ? 'lose' : 'win'], t: 99 }]; $('power').classList.remove('lit');
+  setTension(0); scene.feel(win ? 'alegre' : 'susto', 99); scene.foeFeel(win ? 'susto' : 'alegre', 99);
   scene.pop(win ? '¡Bien!' : '¡Oh, no!', TW / 2, 130, 36);
   if (win && game.stage !== undefined) { game.first = !starsOf(game.stage); save.stars[game.stage] = Math.max(starsOf(game.stage), LV.indexOf(save.level) + 1); }
   const k = [game.goal, game.world, save.level].join(':');
@@ -178,28 +182,33 @@ const head = (g, s) => { panel(g, 0, 0, TW, 22, 'wood'); text(g, s, TW / 2 + 10,
 const back = (act) => ({ x: 4, y: 3, w: 24, h: 16, label: '<', say: 'Volver', skin: 'red', act });
 const woods = (g) => { g.fillStyle = '#583018'; g.fillRect(0, 0, TW, 256); g.fillStyle = '#683c20'; for (let y = 0; y < 256; y += 16) for (let x = 0; x < TW; x++) if ((x + (y >> 4) * 40) % 96 > 1) { g.fillRect(x, y + 1, 1, 14); } g.fillStyle = '#784828'; for (let y = 5; y < 256; y += 16) for (let x = (y * 13) % 50; x < TW; x += 57) g.fillRect(x, y, 26, 1); };
 
-// Portada: un libro grande y cerrado
+// Portada: el librero, cerrado
 function title() {
-  return { hall: true, items: [{ x: 34, y: 34, w: 124, h: 168, label: 'Abrir la biblioteca', act: goLibrary, draw() {} }], nh: scene.VH > 190 ? 116 : 74, nx: scene.VH > 190 ? 34 : 56,
-    paint(g) { woods(g); const c = cover(BOOKS[Math.floor(scene.t / 2.4) % BOOKS.length], 120, 164); g.globalAlpha = 0.35; g.fillStyle = '#000000'; g.fillRect(40, 42, 124, 168); g.globalAlpha = 1; g.drawImage(c, 34, 34 + Math.round(Math.sin(scene.t * 2) * 1.5)); if (scene.t % 1.2 < 0.85) text(g, 'Toca para abrir', TW / 2, 226, { out: DARK, at: 'c', low: '#ffe040' }); },
+  shelf.sel = null; shelf.k = 0;
+  return { hall: true, shelf: true, door: false, items: [{ x: 0, y: 0, w: TW, h: 256, label: 'Abrir el librero', act: goLibrary, draw() {} }], nh: scene.VH > 190 ? 116 : 74, nx: scene.VH > 190 ? 34 : 56,
+    paint(g) { shelf.draw(g); if (shelf.door < 0.05 && scene.t % 1.2 < 0.85) text(g, 'Toca para abrir', TW / 2, 238, { out: DARK, at: 'c', low: '#ffe040' }); },
     view(g, h) { const c = word('Géiser', h > 190 ? 48 : 34); g.drawImage(c, (TW - c.width) / 2 | 0, h > 190 ? 34 : -5); } };
 }
 
-// Biblioteca: ocho libros en dos baldas
-function goLibrary() { idleAt(save.book); play('biblioteca'); open(library); }
+// Biblioteca: un librero en 3D. Los libros se ven de canto; el que se toca sale, gira y enseña la tapa.
+function goLibrary() { if (shelf.door < 0.5) fx('door'); shelf.drop(); idleAt(save.book); play('biblioteca'); open(library); }
+function take(id) { if (save.book !== id) { save.book = id; store(); } scene.setWorld(WORLDS[id]); shelf.pick(id); preload(id); fx('pull'); open(library, true); focus = 0; }
+function drop() { shelf.drop(); fx('page'); open(library, true); focus = BOOKS.indexOf(save.book); }
+function openBook() { if (shelf.opening) return; fx('open'); shelf.open(goBook); }
 function library() {
-  const W = WORLDS[save.book], at = BOOKS.indexOf(save.book), V = RIVALS[W.villain];
-  return { hall: true, back: () => open(title), nx: -8, items: [
-    ...BOOKS.map((id, i) => ({ x: 9 + (i % 4) * 45, y: i < 4 ? 32 : 106, w: 40, h: 54, label: WORLDS[id].name, act: () => { if (save.book === id) goBook(); else { save.book = id; store(); scene.setWorld(WORLDS[id]); open(library, true); } },
-      draw(g, on) { const mine = i === at, y = this.y - (mine ? 5 : 0) + (on ? 1 : 0), n = [0, 1, 2].filter((k) => starsOf(i * 3 + k)).length; g.globalAlpha = 0.4; g.fillStyle = '#000000'; g.fillRect(this.x + 3, this.y + 4, 42, 52); g.globalAlpha = 1; g.drawImage(cover(id, 38, 52), this.x, y); if (openTo(i * 3)) for (let k = 0; k < 3; k++) { g.fillStyle = DARK; g.fillRect(this.x + 9 + k * 9, y + 42, 7, 5); g.fillStyle = k < n ? '#ffe040' : '#706058'; g.fillRect(this.x + 10 + k * 9, y + 43, 5, 3); } else g.drawImage(lock(), this.x + 15, y + 36); if (mine) corners(g, this.x - 3, y - 3, 47, 61); } })),
-    { x: 24, y: 172, w: 144, h: 30, label: 'Abrir el libro', skin: 'red', act: goBook },
-    { x: 24, y: 210, w: 70, h: 26, label: 'Ayuda', act: () => { how.i = 0; open(how); } }, { x: 98, y: 210, w: 70, h: 26, label: 'Ajustes', skin: 'grey', act: () => open(() => options()) }],
-  paint(g) { woods(g); head(g, 'Biblioteca de Nilo'); for (const y of [88, 162]) { g.fillStyle = '#2c1408'; g.fillRect(0, y + 5, TW, 4); g.fillStyle = '#c88848'; g.fillRect(0, y, TW, 2); g.fillStyle = '#985828'; g.fillRect(0, y + 2, TW, 4); } },
-  view(g, h) { const big = h > 190, x = big ? 14 : 80, w = big ? 164 : 109, l = wrap(W.name, w - 14), n = wrap(big || h > 150 ? W.note : '', w - 14); let y = big ? 14 : 4; const hh = l.length * 11 + n.length * 11 + 38; paper(g, x, y, w, hh); y += 8; for (const s of l) { text(g, s, x + 8, y, { col: '#a01830' }); y += 11; } text(g, W.by, x + 8, y + 1, { col: '#806040' }); y += 14; for (const s of n) { text(g, s, x + 8, y, { col: '#403020' }); y += 11; } text(g, big ? `Villano: ${V.name}` : V.name, x + 8, y + 1, { col: '#603890' }); } };
+  const id = shelf.want ? shelf.sel : null, W = id && WORLDS[id], out = () => (shelf.want ? drop() : open(title)), none = () => {};
+  const tools = [{ x: 22, y: 233, w: 70, h: 19, label: 'Ayuda', act: () => { how.i = 0; open(how); } }, { x: 100, y: 233, w: 70, h: 19, label: 'Ajustes', skin: 'grey', act: () => open(() => options()) }].map((b) => ({ ...b, draw(g, on) { if (shelf.door > 0.6) button(g, b.x, b.y, b.w, b.h, b.label, { skin: b.skin, down: on }); } }));
+  return { hall: true, shelf: true, door: true, back: out, nx: -8, items: id ? [{ x: 36, y: 38, w: 120, h: 160, label: `${W.name}: abrir`, act: openBook, draw: none }, { x: 98, y: 230, w: 80, h: 22, label: 'Abrir', skin: 'red', act: openBook }, { x: 14, y: 230, w: 80, h: 22, label: 'Dejar', skin: 'grey', act: drop }, { x: 0, y: 22, w: TW, h: 206, label: 'Dejar en su sitio', act: drop, draw: none }]
+    : [...BOOKS.map((b) => ({ ...spineRect(b), label: WORLDS[b].name, act: () => take(b), draw(g, on, sel) { if (on || sel) shelf.nudge = b; } })), ...tools],
+  paint(g) { shelf.draw(g); shelf.nudge = null; if (shelf.door > 0.6) head(g, id ? W.short || W.name : 'Elige un libro'); },
+  view(g, h) {
+    const big = h > 190, x = big ? 14 : 80, w = big ? 164 : 109, V = id && wrap(big ? `Villano: ${RIVALS[W.villain].name}` : RIVALS[W.villain].name, w - 14), l = wrap(id ? W.name : 'Biblioteca de Nilo', w - 14), n = wrap(id ? (big || h > 150 ? W.note : '') : big || h > 118 ? 'Ocho cuentos sin final. Toca un lomo para sacar el libro.' : 'Toca un lomo para sacar el libro.', w - 14); let y = big ? 14 : 4;
+    paper(g, x, y, w, l.length * 11 + n.length * 11 + (V ? V.length * 11 : 11) + 27); y += 8; for (const s of l) { text(g, s, x + 8, y, { col: '#a01830' }); y += 11; } if (id) text(g, W.by, x + 8, y + 1, { col: '#806040' }); y += id ? 14 : 5; for (const s of n) { text(g, s, x + 8, y, { col: '#403020' }); y += 11; }
+for (const s of V || [`Estrellas: ${JOURNEY.reduce((a, _, i) => a + starsOf(i), 0)} de ${JOURNEY.length * 3}`]) { text(g, s, x + 8, y + (id ? 1 : 6), { col: '#603890' }); y += 11; } } };
 }
 
 // Libro abierto: la ilustración en una pantalla y los capítulos en la otra
-function goBook() { idleAt(save.book); play('biblioteca'); fx('page'); open(book); }
+function goBook() { Object.assign(shelf, { sel: save.book, want: true, k: 1, o: 1, door: 1, opening: null }); idleAt(save.book); play(save.book); open(book); }
 function book() {
   const W = WORLDS[save.book], at = BOOKS.indexOf(save.book) * 3, best = (m) => save.best[[m, save.book, save.level].join(':')];
   const free = (goal) => () => start({ world: save.book, goal, time: goal === 'reloj' ? 120 : 0 });
@@ -221,8 +230,8 @@ function row(y, name, list, cur, set, ink = { out: DARK, col: '#ffe868' }) {
 const names = (o) => Object.entries(o).map(([k, v]) => [k, v.name]);
 
 function options(from = 'home') {
-  const re = () => { Object.assign(sound, { fx: save.fx, music: save.music }); store(); if (game) { L.free = save.free; L.power = save.power; } open(() => options(from), true); }, yn = [['si', 'Sí'], ['no', 'No']], b = (k) => (v) => { save[k] = v === 'si'; re(); }, out = () => (from === 'pause' ? open(pauseMenu) : goLibrary());
-  return { hall: from !== 'pause', talk: false, nh: 0, back: out, items: [back(out), ...row(30, 'Mover fichas', [['si', 'Todas direcciones'], ['no', 'Arriba y abajo']], save.free ? 'si' : 'no', b('free')), ...row(72, 'Poder', names(POWERS), save.power, (v) => { save.power = v; re(); }), ...row(114, 'Música', yn, save.music ? 'si' : 'no', b('music')), ...row(156, 'Efectos', yn, save.fx ? 'si' : 'no', b('fx')), { x: 36, y: 216, w: 120, h: 28, label: 'Listo', skin: 'red', act: out }],
+  const re = () => { Object.assign(sound, { fx: save.fx, music: save.music }); volume(); store(); if (game) { L.free = save.free; L.power = save.power; } open(() => options(from), true); }, loud = [['no', 'Apagado'], ['bajo', 'Bajo'], ['medio', 'Medio'], ['alto', 'Alto']], set = (k) => (v) => { save[k] = v; re(); if (k === 'fx') fx('ready'); }, b = (k) => (v) => { save[k] = v === 'si'; re(); }, out = () => (from === 'pause' ? open(pauseMenu) : goLibrary());
+  return { hall: from !== 'pause', talk: false, nh: 0, back: out, items: [back(out), ...row(30, 'Mover fichas', [['si', 'Todas direcciones'], ['no', 'Arriba y abajo']], save.free ? 'si' : 'no', b('free')), ...row(72, 'Poder', names(POWERS), save.power, (v) => { save.power = v; re(); }), ...row(114, 'Música', loud, save.music, set('music')), ...row(156, 'Efectos', loud, save.fx, set('fx')), { x: 36, y: 216, w: 120, h: 28, label: 'Listo', skin: 'red', act: out }],
     paint(g) { if (from !== 'pause') woods(g); head(g, 'Ajustes'); },
     view(g) { const l = [...wrap(save.free ? 'Más fácil: también cambias fichas de columna.' : 'Más reto: cada ficha se queda en su columna.', 176), ...wrap(`${POWERS[save.power].name}: ${POWERS[save.power].note}`, 176)]; panel(g, 2, 2, 188, l.length * 11 + 9); l.forEach((s, i) => text(g, s, 9, 8 + i * 11, { out: DARK })); } };
 }

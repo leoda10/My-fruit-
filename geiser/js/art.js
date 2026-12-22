@@ -1,6 +1,5 @@
 // Personajes, paisajes y tapas de Géiser. Se dibujan con curvas y se convierten en píxeles duros al hornearlos.
-import { bake, canvas, dither, loose, text, DARK, mix } from './pixel.js';
-import { WORLDS, KINDS } from './worlds.js';
+import { bake, canvas, dither, DARK, mix } from './pixel.js';
 
 const TAU = Math.PI * 2, P = (s) => new Path2D(s);
 const E = (x, y, rx, ry = rx, a = 0) => { const p = new Path2D(); p.ellipse(x, y, rx, ry, a, 0, TAU); return p; };
@@ -210,17 +209,6 @@ export function seabed(kind, w, h, r) {
 }
 
 // ------------------------------------------------------------ biblioteca
-/** Tapa de un libro con su emblema. */
-export const cover = (id, w, h) => keep(`t${id}${w}x${h}`, () => {
-  const W = WORLDS[id], [c, g] = canvas(w + 3, h + 3), big = w > 60, k = big ? 3 : 1, m = big ? 5 : 3;
-  g.fillStyle = DARK; g.fillRect(0, 0, w + 3, h + 3); g.fillStyle = '#f8e8c0'; g.fillRect(3, 3, w - 1, h - 1); g.fillStyle = '#c0a070'; for (let y = 4; y < h + 2; y += 2) g.fillRect(w, y, 2, 1); for (let x = 4; x < w; x += 2) g.fillRect(x, h, 1, 2);
-  g.fillStyle = DARK; g.fillRect(0, 0, w, h); dither(g, 1, 1, w - 2, h - 2, [mix(W.cover[0], '#ffffff', 0.25), W.cover[0], W.cover[1]], 6);
-  g.fillStyle = mix(W.cover[1], '#000000', 0.25); g.fillRect(1, 1, m + 1, h - 2); g.fillStyle = mix(W.cover[0], '#ffffff', 0.4); g.fillRect(m + 2, 1, 1, h - 2);
-  const x0 = m + 4, x1 = w - 3, y0 = 3, y1 = h - 4; g.fillStyle = '#ffd850'; g.fillRect(x0, y0, x1 - x0, 1); g.fillRect(x0, y1, x1 - x0, 1); g.fillRect(x0, y0, 1, y1 - y0); g.fillRect(x1 - 1, y0, 1, y1 - y0 + 1); for (const [a, b] of [[x0, y0], [x1 - 3, y0], [x0, y1 - 2], [x1 - 3, y1 - 2]]) g.fillRect(a, b, 3, 3);
-  const cx = (x0 + x1) >> 1, cy = Math.round(h * 0.42), R = 11 * k; g.drawImage(bake(R * 2 + 2, R * 2 + 2, (q) => { q.fillStyle = '#ffd850'; q.fill(E(R + 1, R + 1, R, R)); q.fillStyle = mix(W.sky[1], '#ffffff', 0.2); q.fill(E(R + 1, R + 1, R - 1.4, R - 1.4)); }), cx - R - 1, cy - R - 1);
-  g.drawImage(loose(KINDS[W.icon], id), cx - 9 * k, cy - 9 * k, 18 * k, 18 * k);
-  return c;
-});
 /** Sala de lectura hundida: arcos, estanterías y luz de agua. */
 export const hall = (w, h) => keep(`h${w}x${h}`, () => {
   const [c, g] = canvas(w, h); dither(g, 0, 0, w, h, ['#306888', '#1c4068', '#101c40'], 8);

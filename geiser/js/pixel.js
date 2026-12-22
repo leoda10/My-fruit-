@@ -134,7 +134,7 @@ export const COL = {
   azul: [['#58a0f0', '#1850b8', '#082868'], ['#c8f8ff', '#58d0f8', '#1890d0']], foam: [['#a8d8e0', '#5890a0', '#305868'], ['#ffffff', '#c8f0f8', '#80b8c8']],
   globo: [['#ffe078', '#e0a018', '#885008'], ['#ffd098', '#ff7828', '#b83808']], pulpo: [['#a0a8b8', '#505870', '#282c40'], ['#ffb0c0', '#f04078', '#a01850']],
 };
-const tiles = new Map(), INK = { w: '#ffffff', k: DARK, y: '#ffd838', g: '#38b048', n: '#a06030', s: '#ffd8b0', p: '#ff98b8', i: '#a8e8f8', E: DARK, l: null };
+const tiles = new Map(), INK = { w: '#ffffff', k: DARK, y: '#ffd838', g: '#38b048', n: '#a06030', s: '#ffd8b0', p: '#ff98b8', i: '#a8e8f8', r: '#e83048', f: '#fff0c8', d: '#a8b0c0', e: '#505870', m: '#683c1c', o: '#d09058', E: DARK, l: null };
 let book = 'caperucita';
 /** Libro del que salen los dibujos de las fichas. */
 export const skin = (k) => { if (k) book = k; };

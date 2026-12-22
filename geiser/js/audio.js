@@ -1,133 +1,123 @@
-// Orquesta de bolsillo: instrumentos sintetizados una vez (cuerda pulsada, celesta, maderas, órgano…) y
-// tocados como muestras, con sala y filtro suave. La música crece y se acelera con la tensión del pozo.
-import { SONGS, parse } from './music.js';
-export const sound = { fx: true, music: true };
-const TAU = Math.PI * 2, SR = 22050, hz = (n) => 440 * 2 ** ((n - 69) / 12);
+// Música grabada con orquesta (musica/componer.py) y efectos con esos mismos instrumentos.
+// Cada tema tiene tres versiones con los mismos compases: tranquila, tensa y desesperada. Se pasa de una a otra justo en la barra de compás.
+import { PRE, FICHA, PASO, TOQUES } from './partitura.js';
+export const VOLUMEN = { no: 0, bajo: 0.38, medio: 0.7, alto: 1.2 };
+export const sound = { fx: 'medio', music: 'medio' };
+const SUBE = [0.36, 0.6], RATE = 32000;   // tensión a la que entra cada versión · frecuencia a la que se guardan las grabaciones
 
-// ------------------------------------------------------------ instrumentos
-// parciales: [múltiplo, volumen, segundos de caída]; o cuerda pulsada (Karplus-Strong)
-const add = (len, atk, parts, { vib = 0, breath = 0, rel = 0.08 } = {}) => (d, f, sr) => {
-  const n = d.length, V = new Float32Array(vib ? n : 0); for (let i = 0; i < V.length; i++) V[i] = vib * Math.min(1, (i / sr) * 2.5) * Math.sin((TAU * 5.2 * i) / sr);
-  for (const [m, a, dec] of parts) { const w = (TAU * f * m) / sr, k = dec ? Math.exp(-1 / (dec * sr)) : 1; if (f * m > 9000) continue; if (vib) { for (let i = 0, e = a; i < n; i++, e *= k) d[i] += e * Math.sin(w * i + V[i] * m); continue; }
-    const c = 2 * Math.cos(w); let y0 = 0, y1 = -Math.sin(w), y2; for (let i = 0, e = a; i < n; i++, e *= k) { d[i] += e * y0; y2 = c * y0 - y1; y1 = y0; y0 = y2; } }   // seno por recurrencia: mucho más barato
-  let lp = 0; for (let i = 0; i < n; i++) { const t = i / sr; if (breath) { lp += 0.12 * (Math.random() * 2 - 1 - lp); d[i] += lp * breath; } d[i] *= Math.min(1, t / atk) * Math.min(1, (len - t) / rel); }
-};
-const string = (soft, damp) => (d, f, sr) => {
-  const n = Math.max(2, Math.round(sr / f + 0.5)), b = new Float32Array(n); let l = 0;
-  for (let i = 0; i < n; i++) { l += soft * (Math.random() * 2 - 1 - l); b[i] = l; } const avg = b.reduce((a, x) => a + x, 0) / n; for (let i = 0; i < n; i++) b[i] -= avg;
-  for (let i = 0, p = 0; i < d.length; i++) { const q = (p + 1) % n; d[i] = b[p] * Math.min(1, (d.length - i) / 800); b[p] = damp * 0.5 * (b[p] + b[q]); p = q; }
-  return sr / (n - 0.5) / f;   // cuánto se desvía de la nota pedida
-};
-const bow = (k, bright) => Array.from({ length: 8 }, (_, i) => [[(i + 1) * 0.9985, bright ** i / (i + 1) ** 0.6], [(i + 1) * 1.0015, bright ** i / (i + 1) ** 0.6]]).flat().map(([m, a]) => [m, a * k]);
-const INST = { // [segundos, volumen, fábrica]
-  pizz: [1.1, 0.95, string(0.32, 0.988)], arpa: [2.4, 0.8, string(0.24, 0.9975)], laud: [1.5, 0.8, string(0.5, 0.993)], bajo: [1.5, 1.0, string(0.12, 0.995)],
-  celesta: [1.6, 0.6, add(1.6, 0.003, [[1, 1, 0.55], [2, 0.12, 0.4], [4, 0.28, 0.22], [8, 0.05, 0.08]])], glock: [1.4, 0.35, add(1.4, 0.002, [[1, 1, 0.5], [2.76, 0.25, 0.16], [5.4, 0.07, 0.06]])],
-  flauta: [1.6, 0.6, add(1.6, 0.05, [[1, 1], [2, 0.22], [3, 0.06]], { vib: 0.05, breath: 0.1 })], clarinete: [1.6, 0.55, add(1.6, 0.03, [[1, 1], [3, 0.34], [5, 0.12], [7, 0.05]], { breath: 0.03 })],
-  oboe: [2.4, 0.42, add(2.4, 0.045, [[1, 0.7], [2, 0.8], [3, 0.45], [4, 0.2], [5, 0.1], [6, 0.05]], { vib: 0.045 })], fagot: [1.2, 0.5, add(1.2, 0.03, [[1, 0.6], [2, 0.9], [3, 0.5], [4, 0.24], [5, 0.1]])],
-  acordeon: [1.6, 0.34, add(1.6, 0.035, [[1, 0.8], [1.005, 0.7], [2, 0.5], [2.01, 0.4], [3, 0.28], [4, 0.18], [5, 0.08]])], trompeta: [1.2, 0.36, add(1.2, 0.022, [[1, 0.8], [2, 0.8], [3, 0.6], [4, 0.36], [5, 0.2], [6, 0.1]], { vib: 0.02 })],
-  organo: [2.2, 0.36, add(2.2, 0.018, [[0.5, 0.45], [1, 0.9], [1.003, 0.4], [2, 0.55], [3, 0.16], [4, 0.28], [6, 0.06]])], cuerda: [3.2, 0.2, add(3.2, 0.14, bow(0.6, 0.74), { rel: 0.4 })], tremolo: [0.34, 0.24, add(0.34, 0.02, bow(0.6, 0.8), { rel: 0.12 })],
-};
-const HITS = {
-  timbal: (t, r) => Math.sin(TAU * 74 * t + 5 * (1 - Math.exp(-t * 22))) * Math.exp(-t * 5.5) + r * 0.12 * Math.exp(-t * 60), bombo: (t, r) => Math.sin(TAU * 46 * t + 7 * (1 - Math.exp(-t * 30))) * Math.exp(-t * 9),
-  caja: (t, r) => r * 0.42 * Math.exp(-t * 24) + Math.sin(TAU * 190 * t) * 0.3 * Math.exp(-t * 30), escoba: (t, r) => r * 0.3 * Math.exp(-t * 34), bloque: (t) => (Math.sin(TAU * 820 * t) + 0.4 * Math.sin(TAU * 1310 * t)) * Math.exp(-t * 60) * 0.5,
-};
+let ctx = null, out, bus, jingleBus, fxBus, meter, timer = 0, noise = null;
+const files = new Map();   // nombre -> promesa de AudioBuffer
+let song = null, cur = null, tense = 0, paused = null, jingle = null, notes = null, chord = [2, 0], ticket = 0;
 
-export class Orchestra {
-  constructor(ctx) {
-    this.ctx = ctx; this.buf = new Map();
-    const out = ctx.createDynamicsCompressor(); out.threshold.value = -16; out.ratio.value = 4; out.connect(ctx.destination);
-    const soft = ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 6200; soft.Q.value = 0.4; soft.connect(out);
-    this.music = ctx.createGain(); this.music.gain.value = 0.55; this.trim = ctx.createGain(); this.music.connect(this.trim); this.trim.connect(soft); this.fx = ctx.createGain(); this.fx.gain.value = 0.6; this.fx.connect(soft);
-    const room = ctx.createConvolver(), n = Math.floor(ctx.sampleRate * 1.5), ir = ctx.createBuffer(2, n, ctx.sampleRate);
-    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let l = 0; for (let i = 0; i < n; i++) { l += 0.28 * (Math.random() * 2 - 1 - l); d[i] = l * Math.exp((-i / n) * 5.5) * Math.min(1, i / 300); } }
-    room.buffer = ir; const wet = ctx.createGain(); wet.gain.value = 0.32; this.trim.connect(room); this.fx.connect(room); room.connect(wet).connect(soft);
-    this.tense = 0; this.chord = { root: 38, tones: [0, 3, 7] };
-  }
-  sample(name, n) {
-    const [len, vol, make] = INST[name], base = Math.round(n / 5) * 5, key = name + base;
-    if (!this.buf.has(key)) { const b = this.ctx.createBuffer(1, Math.ceil(len * SR), SR), d = b.getChannelData(0), off = make(d, hz(base), SR) || 1; let m = 0; for (const x of d) m = Math.max(m, Math.abs(x)); for (let i = 0; i < d.length; i++) d[i] *= vol / (m || 1); this.buf.set(key, [b, off]); }
-    const [b, off] = this.buf.get(key); return [b, 2 ** ((n - base) / 12) / off];
-  }
-  note(name, n, at, dur, vol, bus = this.music, pan = 0) {
-    if (this.dry) { this.dry.set(name + Math.round(n / 5), [name, n]); return; }
-    const [b, rate] = this.sample(name, n), s = this.ctx.createBufferSource(), g = this.ctx.createGain(), p = this.ctx.createStereoPanner();
-    s.buffer = b; s.playbackRate.value = rate; p.pan.value = pan; const end = Math.min(at + dur, at + b.duration / rate);
-    g.gain.setValueAtTime(vol, at); g.gain.setValueAtTime(vol, Math.max(at, end - 0.01)); g.gain.setTargetAtTime(0, end, 0.05);
-    s.connect(g).connect(p).connect(bus); s.start(at); s.stop(end + 0.4);
-  }
-  hit(name, at, vol, bus = this.music, rate = 1) {
-    if (this.dry) return;
-    if (!this.buf.has(name)) { const sr = this.ctx.sampleRate, b = this.ctx.createBuffer(1, Math.ceil(sr * 0.7), sr), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l += 0.5 * (Math.random() * 2 - 1 - l); d[i] = HITS[name](i / sr, l * 2) * 0.8; } this.buf.set(name, b); }
-    const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = this.buf.get(name); s.playbackRate.value = rate; g.gain.value = vol; s.connect(g).connect(bus); s.start(at);
-  }
-
-  load(id) { this.song = SONGS[id]; this.trim.gain.value = this.song.vol; Object.assign(this, parse(this.song)); this.byStep = new Map(); for (const n of this.notes) this.byStep.set(n.at, n); this.step = 0; this.bar = (this.song.beats || 4) * 4; this.up = 0;
-    // ensayo mudo: apunta qué muestras hará falta para poder prepararlas poco a poco, sin tirones
-    this.dry = new Map(); const x = this.tense; this.first = 0;
-    for (const t of this.song.calm ? [0] : [0, 0.8, 1]) { this.tense = t; for (let i = 0; i < this.steps; i++) this.play(0); this.first ||= this.dry.size; }
-    this.queue = [...this.dry.values()]; this.dry = null; this.tense = x; this.step = this.up = this.done = 0;
-  }
-  /** Prepara muestras durante unos milisegundos. Devuelve si ya se puede empezar a tocar. */
-  warm(ms = 8) { const end = performance.now() + ms; while (this.done < this.queue.length && performance.now() < end) this.sample(...this.queue[this.done++]); return this.done >= this.first; }
-  /** Cuánto dura una semicorchea ahora mismo. Con mucha tensión, hasta un 60 % más rápido. */
-  get tick() { const x = this.song.calm ? 0 : this.tense; return 15 / (this.song.bpm * (1 + x * 0.32 + Math.max(0, x - 0.7) * 0.95)); }
-
-  /** Toca el paso actual en el instante t. Las capas entran a medida que sube la tensión. */
-  play(t) {
-    const S = this.song, i = this.step, x = S.calm ? 0 : this.tense, d = this.tick, in4 = i % 4, bar = i % this.bar, { root, tones } = (this.chord = this.beats[Math.floor(i / 4) % this.beats.length]);
-    if (bar === 0) this.up = x > 0.82 ? 1 : 0;   // en apuros, todo sube medio tono
-    const u = this.up, low = root + u, mid = tones.map((k) => low + 12 + k), st = S.style, n = this.byStep.get(i);
-    if (n) {
-      const long = n.len * d * (S.lead === 'pizz' || S.lead === 'celesta' ? 1.6 : 0.92);
-      this.note(S.lead, n.n + u, t, Math.max(0.09, long), 0.62 + (in4 === 0 ? 0.08 : 0), this.music, -0.12);
-      if (x > 0.3) this.note(S.color, n.n + u + (S.color === 'glock' ? 12 : 0), t, Math.max(0.09, n.len * d * 0.9), 0.2 + x * 0.22, this.music, 0.3);
-      if (x > 0.62 && n.n > 56) this.note('tremolo', n.n + u - 12, t, Math.min(0.3, n.len * d), 0.3 + x * 0.3, this.music, 0.15);
-    }
-    // acompañamiento según el carácter de la pieza
-    const bass = (k, v = 0.6, len = 3) => this.note('bajo', low + k, t, d * len, v), chord = (v, inst = 'pizz', len = 1.5) => mid.slice(0, 3).forEach((k, j) => this.note(inst, k + 12, t, d * len, v, this.music, 0.1 + j * 0.12));
-    if (st === 'vals') { if (bar === 0) bass(0, 0.5, 11); if (bar === 4) mid.forEach((k) => this.note('arpa', k + 12, t, d * 8, 0.26, this.music, 0.2)); if (bar === 0 && i % 24 === 0) mid.slice(0, 3).forEach((k) => this.note('cuerda', k + 12, t, d * 23, 0.12)); } else if (st === 'arpegio') { if (in4 === 0 && bar % 8 === 0) bass(0, 0.6, 7); if (i % 2 === 0) { const a = [0, 1, 2, 1][(i / 2) % 4]; this.note('arpa', mid[a] + 12, t, d * 4, 0.3, this.music, 0.25); } if (bar === 0) mid.slice(0, 3).forEach((k) => this.note('cuerda', k + 12, t, d * 15, 0.16 + x * 0.16)); } else if (st === 'organo') { if (bar === 0) { this.note('organo', low, t, d * 14, 0.5); mid.slice(0, 3).forEach((k) => this.note('cuerda', k + 12, t, d * 15, 0.12 + x * 0.16)); } if (x > 0.25 && in4 === 0) bass(bar % 8 ? 7 : 0, 0.5); } else if (st === 'galope') { if (in4 === 0) bass(bar % 8 ? 7 : 0, 0.62, 2); if (in4 === 2 || (in4 === 3 && x > 0.2)) chord(0.2); } else if (st === 'marcha') { if (in4 === 0) bass(bar % 8 ? 7 : 0, 0.6, 2); if (in4 === 2) chord(0.24, 'laud'); if (x > 0.2 && in4 === 0) this.hit('escoba', t, 0.2); } else { if (in4 === 0) bass(bar % 8 ? (st === 'polca' ? -5 : 7) : 0, 0.62, 2); if (in4 === 2) chord(0.22); }
-    // percusión y urgencia
-    if (!S.calm) {
-      if (st !== 'arpegio' && st !== 'organo' && in4 === 2) this.hit('escoba', t, 0.13 + x * 0.12);
-      if (x > 0.35 && bar % 8 === 0) this.hit('bombo', t, 0.3 + x * 0.25);
-      if (x > 0.45 && bar % 8 === 4) this.hit('caja', t, 0.16 + x * 0.16);
-      if (x > 0.6 && i % 2 === 0) this.note('tremolo', low + 12 + (Math.floor(i / 2) % 4 === 3 ? 1 : 0), t, d * 1.8, 0.34, this.music, -0.3);
-      if (x > 0.72) { if (in4 === 0) this.hit('timbal', t, 0.42, this.music, bar % 8 ? 1.33 : 1); if (in4 === 3) this.hit('timbal', t, 0.24, this.music, 1.33); }
-      if (x > 0.84) { this.hit('caja', t, in4 === 0 ? 0.2 : 0.09); if (bar % 8 === 6) this.note('trompeta', low + 24 + tones[2], t, d * 1.6, 0.34, this.music, 0.35); }
-    }
-    this.step = (i + 1) % this.steps;
-    return d;
-  }
-
-  /** Efectos afinados con el acorde que suena, para que nunca choquen con la música. */
-  effect(name, n = 1) {
-    const t = this.ctx.currentTime + 0.005, F = this.fx, { root, tones } = this.chord, k = (j) => root + 24 + tones[((j % tones.length) + tones.length) % tones.length] + 12 * Math.floor(j / tones.length), run = (inst, list, gap, v, len = 0.4) => list.forEach((j, i) => this.note(inst, k(j), t + i * gap, len, v, F));
-    ({ grab: () => this.hit('bloque', t, 0.22, F, 1.3), swap: () => this.hit('bloque', t, 0.16, F, 0.95 + Math.random() * 0.12), stuck: () => this.hit('bloque', t, 0.3, F, 0.55), land: () => this.hit('bombo', t, 0.1, F, 1.7),
-      ignite: () => { run('pizz', [0, 1, 2, 3].map((j) => j + Math.min(6, n - 1)), 0.045, 0.6); if (n > 1) this.note('glock', k(3 + Math.min(6, n)) + 12, t + 0.16, 0.7, 0.4, F); this.hit('escoba', t, 0.4, F, 0.5); this.hit('bombo', t, 0.35, F, 1.2); },
-      launch: () => run('celesta', Array.from({ length: Math.min(4, n) }, (_, i) => 3 + i), 0.04, 0.2, 0.3), touchdown: () => this.hit('timbal', t, 0.3, F, 0.8), special: () => run('arpa', [0, 1, 2, 3, 4, 5], 0.035, 0.5), power: () => { run('arpa', [0, 1, 2, 3, 4, 5, 6, 7], 0.045, 0.55, 0.9); this.hit('timbal', t, 0.4, F); },
-      ready: () => run('glock', [3, 5, 6], 0.09, 0.45, 0.6), alarm: () => { this.hit('timbal', t, 0.5, F, 1.5); this.hit('timbal', t + 0.13, 0.34, F, 1.5); }, foam: () => { this.hit('escoba', t, 0.5, F, 0.35); this.note('fagot', k(0) - 12, t, 0.25, 0.5, F); }, ui: () => { this.hit('bloque', t, 0.24, F, 1.1); this.note('arpa', k(3), t, 0.3, 0.3, F); }, page: () => { this.hit('escoba', t, 0.55, F, 0.3); this.hit('escoba', t + 0.09, 0.35, F, 0.45); },
-      warn: () => { this.note('fagot', k(0) - 12, t, 0.2, 0.7, F); this.note('fagot', k(0) - 11, t + 0.2, 0.2, 0.7, F); this.note('fagot', k(0) - 12, t + 0.4, 0.35, 0.7, F); }, trick: () => { this.hit('timbal', t, 0.7, F, 0.8); this.hit('caja', t, 0.4, F, 0.7); run('trompeta', [2, 1, 0], 0.07, 0.4, 0.2); },
-      win: () => { run('trompeta', [0, 1, 2, 3], 0.13, 0.5, 0.3); [3, 4, 5].forEach((j) => this.note('trompeta', k(j), t + 0.56, 0.9, 0.34, F)); this.hit('timbal', t + 0.56, 0.6, F); }, lose: () => { [0, -1, -2, -3].forEach((j, i) => this.note('fagot', 50 + j, t + i * 0.26, i === 3 ? 0.9 : 0.24, 0.7, F)); this.hit('timbal', t + 0.78, 0.5, F, 0.7); } })[name]?.();
-  }
+// ------------------------------------------------------------ grabaciones
+function load(name) {
+  if (!files.has(name)) files.set(name, (async () => {
+    const r = await fetch(new URL(`../audio/${name}.mp3`, import.meta.url)); if (!r.ok) throw new Error(name); const data = await r.arrayBuffer(), O = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    return new Promise((ok, no) => new O(2, 1, RATE).decodeAudioData(data, ok, no));
+  })().catch(() => { files.delete(name); return null; }));
+  return files.get(name);
+}
+const levels = (id) => FICHA[id].compas.map((c, v) => (c ? v : -1)).filter((v) => v >= 0);
+/** Va bajando un tema antes de que haga falta y suelta los que ya no suenan. */
+export function preload(id) {
+  if (sound.music === 'no' || !FICHA[id]) return; load(id + 0);
+  for (const k of files.keys()) { const n = k.slice(0, -1); if (FICHA[n] && n !== id && n !== song && n !== 'biblioteca') files.delete(k); }
 }
 
-// ------------------------------------------------------------ uso desde el juego
-let O = null, timer = 0, nextT = 0, song = 'biblioteca', goal = 0, quiet = false;
-/** Hay que llamarla desde un toque o una tecla: el navegador no deja sonar nada antes. */
+// ------------------------------------------------------------ música
+const bar = (t = ctx.currentTime) => cur.bar + (t - cur.at) / FICHA[cur.id].compas[cur.v];
+/** Hace sonar la versión v desde un compás, empezando en el instante `at`. */
+function begin(id, v, buf, from, at, rise) {
+  const f = FICHA[id], c = f.compas[v], s = ctx.createBufferSource(), g = ctx.createGain(), early = Math.min(0.06, rise); from %= f.compases;
+  s.buffer = buf; s.loop = true; s.loopStart = PRE; s.loopEnd = PRE + f.compases * c; s.connect(g).connect(bus);
+  g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(0, at - early); g.gain.linearRampToValueAtTime(1, at - early + rise); s.start(at - early, PRE + from * c - early);
+  cur = { id, v, at, bar: from, s, g };
+}
+function end(x, at, fall) { if (!x) return; const p = x.g.gain, t = ctx.currentTime; p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); p.setValueAtTime(p.value, Math.max(t, at)); p.linearRampToValueAtTime(0, Math.max(t, at) + fall); x.s.stop(Math.max(t, at) + fall + 0.05); }
+const want = () => { const v = cur.v, x = tense; return x > SUBE[1] - (v === 2 ? 0.16 : 0) ? 2 : x > SUBE[0] - (v >= 1 ? 0.15 : 0) ? 1 : 0; };
+async function pump() {
+  if (!cur || paused || ctx.state !== 'running') return;
+  const f = FICHA[cur.id], here = bar(), v = want(); if (v === cur.v || !f.compas[v] || here < cur.bar + (v > cur.v ? 1 : 4) - 0.3) return;
+  const next = Math.ceil(here + 0.02), at = cur.at + (next - cur.bar) * f.compas[cur.v]; if (at - ctx.currentTime > 0.25) return;
+  const old = cur, buf = await load(cur.id + v); if (!buf || cur !== old || paused || at - ctx.currentTime < 0.02) return;
+  begin(old.id, v, buf, next, at, 0.07); end(old, at - 0.05, v > old.v ? 0.12 : 0.6);
+}
+async function start(id, v = 0, from = 0, rise = 1.4) {
+  const mine = ++ticket; if (!ctx || sound.music === 'no') return; const buf = await load(id + v); if (!buf || mine !== ticket || song !== id || paused || cur) return;
+  begin(id, v, buf, from, ctx.currentTime + 0.12, rise); for (const k of levels(id)) load(id + k);
+}
+/** Pone un tema (si ya suena, lo deja seguir). */
+export function play(id) { if (song === id && !paused) return; hush(0.3); if (song !== id) stopMusic(0.8); song = id; paused = null; tense = 0; preload(id); if (!cur) start(id); }
+/** Apaga la música del todo. */
+export function stopMusic(fall = 0.6) { ticket++; song = paused = null; if (cur) { end(cur, 0, fall); cur = null; } }
+export function pauseMusic(on) {
+  if (on && song && !paused) { paused = cur ? { v: cur.v, bar: Math.max(0, Math.floor(bar())) } : { v: 0, bar: 0 }; ticket++; if (cur) { end(cur, 0, 0.25); cur = null; } } else if (!on && paused) { const p = paused; paused = null; start(song, p.v, p.bar, 0.5); }
+}
+/** 0 = pozo tranquilo, 1 = a punto de rebosar. */
+export function setTension(x) { tense = x; }
+
+/** Se llama al cambiar el volumen en los ajustes. */
+export function volume() {
+  if (!ctx) return; const t = ctx.currentTime, m = VOLUMEN[sound.music], f = VOLUMEN[sound.fx];
+  bus.gain.setTargetAtTime(m, t, 0.05); fxBus.gain.setTargetAtTime(f * 0.6, t, 0.05); jingleBus.gain.setTargetAtTime(Math.max(m, f), t, 0.05);
+  if (!m && cur) { ticket++; end(cur, 0, 0.2); cur = null; } else if (m && song && !cur && !paused) start(song);
+}
+
+// ------------------------------------------------------------ remates
+function hush(fall) { if (jingle) { end(jingle, 0, fall); jingle = null; } }
+/** Fin del nivel: la música se apaga, suena un remate corto y después, silencio. */
+export async function finale(win) {
+  stopMusic(0.45); if (!ctx || (sound.music === 'no' && sound.fx === 'no')) return; hush(0.1); const mine = ticket, buf = await load(win ? 'gana' : 'pierde'); if (!buf || mine !== ticket) return;
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.connect(g).connect(jingleBus); s.start(ctx.currentTime + 0.3); jingle = { s, g }; s.onended = () => { if (jingle?.s === s) jingle = null; };
+}
+
+// ------------------------------------------------------------ efectos
+/** Corta «toques.mp3» en notas; busca el arranque exacto de cada una. */
+async function cut() {
+  const b = await load('toques'); if (!b) return; const d = b.getChannelData(0), r = b.sampleRate; notes = {};
+  TOQUES.forEach(([inst, n], k) => { let i = Math.round(k * PASO * r); const stop = i + r * 0.4; while (i < stop && Math.abs(d[i]) < 0.02) i++; (notes[inst] ??= []).push({ n, at: Math.max(0, i / r - 0.004) }); }); notes.buf = b;
+}
+function note(inst, n, vol, wait = 0, len = 0.9, pan = 0) {
+  if (!notes) return; const m = notes[inst].reduce((a, b) => (Math.abs(b.n - n) < Math.abs(a.n - n) ? b : a)), s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime + 0.005 + wait;
+  s.buffer = notes.buf; s.playbackRate.value = inst === 'percusion' ? 1 : 2 ** ((n - m.n) / 12); g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + len * 0.6); g.gain.linearRampToValueAtTime(0, t + len); s.connect(g);
+  if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(fxBus); } else g.connect(fxBus); s.start(t, m.at, Math.min(1.45, len * s.playbackRate.value)); 
+}
+/** Papel, espuma y aire: ruido suave filtrado. */
+function air(vol, from, to, len, wait = 0) {
+  if (!noise) { noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const s = ctx.createBufferSource(), q = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime + 0.005 + wait; s.buffer = noise; q.type = 'bandpass'; q.Q.value = 0.8; q.frequency.setValueAtTime(from, t); q.frequency.exponentialRampToValueAtTime(to, t + len);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + len * 0.25); g.gain.linearRampToValueAtTime(0, t + len); s.connect(q).connect(g).connect(fxBus); s.start(t, Math.random() * 0.5, len + 0.02);
+}
+/** Los efectos usan el acorde que está sonando, para que nunca choquen con la música. */
+function now() { if (cur) { const f = FICHA[cur.id], b = ((bar() % f.compases) + f.compases) % f.compases; for (const [t, r, m] of f.acordes) if (t <= b + 0.02) chord = [r + (cur.v === 2 ? 1 : 0), m]; } return chord; }
+const deg = (j, base = 60) => { const [r, m] = now(), T = [0, m ? 3 : 4, 7], o = Math.floor(j / 3); return base + ((r - base) % 12 + 12) % 12 + T[j - o * 3] + 12 * o; };
+const run = (inst, list, gap, vol, len, base) => list.forEach((j, i) => note(inst, deg(j, base), vol, i * gap, len, (i / list.length - 0.5) * 0.5));
+const seq = (n, from = 0) => Array.from({ length: n }, (_, i) => from + i);
+const FX = {
+  grab: () => note('percusion', 77, 0.1, 0, 0.15), swap: () => note('percusion', 76, 0.07, 0, 0.12), stuck: () => note('percusion', 77, 0.2, 0, 0.2), land: () => note('percusion', 70, 0.05, 0, 0.1),
+  ignite: (n) => { run('arpa', seq(4, Math.min(5, n - 1)), 0.05, 0.5, 0.9); if (n > 1) note('celesta', deg(3 + Math.min(4, n), 72), 0.4, 0.2, 1); air(0.12, 500, 2400, 0.35); },
+  launch: (n) => run('celesta', seq(Math.min(4, n), 2), 0.06, 0.26, 0.7, 72), touchdown: () => { note('timbal', deg(0, 40), 0.26, 0, 0.7); air(0.08, 900, 300, 0.25); }, special: () => run('arpa', seq(7), 0.04, 0.42, 1),
+  power: () => { run('arpa', seq(10), 0.045, 0.45, 1.2, 48); run('celesta', seq(4, 3), 0.09, 0.3, 1, 72); }, ready: () => { note('glock', deg(1, 72), 0.26, 0, 0.9); note('glock', deg(2, 72), 0.26, 0.12, 1.1); },
+  alarm: () => { note('timbal', deg(0, 40), 0.42, 0, 0.5); note('timbal', deg(0, 40), 0.28, 0.16, 0.6); }, foam: () => { air(0.3, 1800, 350, 0.5); note('fagot', deg(0, 40), 0.3, 0, 0.4); },
+  ui: () => note('celesta', deg(2, 60), 0.26, 0, 0.7), page: () => { air(0.3, 1500, 4200, 0.16); air(0.22, 3600, 1300, 0.2, 0.12); }, pull: () => { air(0.22, 500, 1300, 0.3); note('arpa', deg(0, 60), 0.3, 0.12, 1); note('arpa', deg(2, 60), 0.3, 0.2, 1); },
+  door: () => { air(0.16, 260, 700, 0.7); run('arpa', seq(8), 0.09, 0.3, 1.3, 48); }, open: () => { run('celesta', seq(6, 1), 0.06, 0.24, 1, 60); air(0.26, 1200, 3600, 0.3, 0.1); },
+  warn: () => { const b = deg(0, 38); note('fagot', b, 0.5, 0, 0.25); note('fagot', b + 1, 0.5, 0.24, 0.25); note('fagot', b, 0.55, 0.48, 0.6); }, trick: () => { note('timbal', deg(0, 40), 0.55, 0, 0.9); note('trompa', deg(1, 48), 0.3, 0, 0.6); note('trompa', deg(1, 48) + 6, 0.24, 0, 0.6); air(0.2, 400, 1500, 0.4); },
+};
+export function fx(name, n = 1) { if (ctx && ctx.state === 'running' && sound.fx !== 'no') FX[name]?.(n); }
+
+// ------------------------------------------------------------ encendido
+/** El navegador no deja sonar nada hasta el primer toque o tecla. */
 export function wake() {
-  try { if (!O) { O = new Orchestra(new (window.AudioContext || window.webkitAudioContext)()); O.load(song); if (quiet) O.music.gain.value = 0.15; timer = setInterval(pump, 40); } if (O.ctx.state !== 'running') O.ctx.resume(); } catch { O = null; }
+  try {
+    if (!ctx) {
+      ctx = new (window.AudioContext || window.webkitAudioContext)(); out = ctx.createDynamicsCompressor(); out.threshold.value = -12; out.ratio.value = 5; out.connect(ctx.destination); meter = ctx.createAnalyser(); meter.fftSize = 2048; out.connect(meter);
+      [bus, fxBus, jingleBus] = [0, 0, 0].map(() => { const g = ctx.createGain(); g.gain.value = 0; g.connect(out); return g; }); volume(); cut(); load('gana'); load('pierde'); timer = setInterval(pump, 50);
+    }
+    if (ctx.state !== 'running' && !document.hidden) ctx.resume();
+  } catch { ctx = null; }
 }
-export function fx(name, n) { if (O && sound.fx) O.effect(name, n); }
-export function play(id) { if (id === song && O) return; song = id; goal = 0; if (O) { O.tense = 0; O.load(id); nextT = O.ctx.currentTime + 0.25; } }
-/** 0 = calma, 1 = desesperación. Sube deprisa y baja despacio. */
-export function setTension(x) { goal = x; }
-export function pauseMusic(p) { quiet = p; if (O) O.music.gain.setTargetAtTime(p ? 0.15 : 0.55, O.ctx.currentTime, 0.12); }
-/** Para las pruebas. */
-export const status = () => O && { state: O.ctx.state, tense: O.tense, bpm: 15 / O.tick, step: O.step, song };
-function pump() {
-  const now = O.ctx.currentTime; O.tense += (goal - O.tense) * (goal > O.tense ? 0.05 : 0.018);
-  if (!O.warm()) return;
-  if (!sound.music || O.ctx.state !== 'running' || document.hidden) { nextT = 0; return; }
-  if (nextT < now) nextT = now + 0.06;
-  while (nextT < now + 0.15) nextT += O.play(nextT);
-}
+for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, wake, { passive: true });
+document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });
+
+/** Solo para las pruebas. */
+export function status() { const d = new Float32Array(2048); meter?.getFloatTimeDomainData(d); return { song, version: cur?.v ?? null, compas: cur && ctx ? bar() : null, tense, paused: !!paused, remate: !!jingle, notas: !!notes, estado: ctx?.state, rms: Math.hypot(...d) / Math.sqrt(2048) }; }
