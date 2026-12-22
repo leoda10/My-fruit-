@@ -1,0 +1,91 @@
+# Géiser
+
+Juego de puzle de acción, original e independiente de Mi Frutita. Los dibujos se han escapado de los cuentos de una biblioteca
+hundida: junta tres iguales y saldrán a chorro hacia la superficie, de vuelta a su página, con todo lo que tengan encima.
+
+El género (lanzar bloques hacia arriba en vez de borrarlos) viene de los puzles de Nintendo DS de los 2000.
+El nombre, los textos, los dibujos y el código son propios. Los cuentos y sus personajes son clásicos de dominio público, dibujados aquí de nuevo
+a partir de las láminas de sus primeras ediciones (Tenniel, Denslow, Doré, Neuville, Dulac, Rhead). La música también es clásica; está más abajo.
+
+## Estilo
+Imita las limitaciones de una portátil de dos pantallas de los 2000: 192 px de ancho por pantalla, 5 bits por canal,
+bordes sin suavizar, degradados tramados y todos los píxeles del mismo tamaño al ampliar. En vertical las pantallas se apilan;
+en horizontal se abren como un libro. No hay imágenes: todo se dibuja con código.
+
+## Reglas
+- **Trío**: tres iguales en fila o columna se vuelven espuma y levantan lo de encima.
+- **Empujón en el aire**: un trío dentro de un grupo que flota le da más fuerza y sube la cadena.
+- **Cadena al aterrizar**: otro trío hasta 0,7 s después de caer continúa la cadena.
+- **Rebose**: una columna llena durante unos segundos acaba la partida.
+- **Magia**: la barra del costado se llena al lanzar y encadenar. Llena, empieza el rato de magia (10 s): todo cae despacio, cada trío
+  sale disparado hasta arriba al instante, los puntos se multiplican y suena su propio tema.
+- **Cohete**: con dos toques seguidos se lleva toda su columna.
+- **Pez globo** lanza tres columnas. **Pulpo** tiñe un tipo de criatura.
+- **Duelo**: los grupos grandes mandan espuma al rival.
+
+- **Trampas**: cada cierto tiempo el villano avisa con un grito y sopla, dispara espuma, baraja, mancha, congela, acelera o gira el pozo.
+- **Hielo**: una ficha helada no se mueve ni hace trío hasta que se derrite, pero se puede lanzar.
+
+Se puede mover en todas direcciones o solo en vertical (Ajustes).
+
+## Libros
+Cada libro tiene tres capítulos (el último es un duelo), partida sin fin y contrarreloj, y su propia gravedad, fichas, villano y música.
+| Libro | Villano | Música |
+|---|---|---|
+| Caperucita Roja | El Lobo (sopla) | Grieg, *En la gruta del rey de la montaña* |
+| La isla del tesoro | John Silver (cañonazo) | *Greensleeves*, tradicional inglesa |
+| Alicia en el País de las Maravillas | La Reina de Corazones (baraja) | Debussy, *Arabesque* n.º 1 |
+| 20.000 leguas de viaje submarino | El Pulpo Gigante (tinta) | Beethoven, *Claro de luna*, primer movimiento |
+| La Reina de las Nieves | La Reina de las Nieves (hielo) | Leontóvich, *Shchedryk* |
+| Las mil y una noches | El Genio de la Vasija (prisa) | Satie, *Gnossienne* n.º 1 |
+| El mago de Oz | La Bruja del Oeste (ciclón) | Dvořák, *Largo* de la Sinfonía del Nuevo Mundo |
+| El libro sin nombre | Madame Polilla (todas) | Fauré, *Pavana* |
+
+En la biblioteca suena la *Gymnopédie* n.º 1 de Satie.
+
+El pozo empieza vacío y las primeras fichas llegan deprisa. Todos los libros y capítulos están abiertos desde el principio.
+
+## Teatrillo
+La otra pantalla es un libro desplegable en 3D con los personajes del cuento (`js/teatro.js`). Si la partida va bien se les van uniendo amigos
+y sale el sol; si el pozo se llena, se hace de noche, se asustan y el villano crece. Cada capítulo tiene final bueno y final malo, contado
+en una cinta de texto (`js/cuentos.js`): en Caperucita llegan los animales del bosque y la abuela sale a abrazarla.
+
+## Personajes
+Cada personaje es un muñeco articulado (`js/muneco.js`, `js/bichos.js`, `js/reparto.js`) que se dibuja fotograma a fotograma, como en la animación clásica:
+anticipación, arco, estirar y encoger, y ropa y pelo que llegan tarde. Al abrir el cuento se dibujan entre 28 y 58 fotogramas por personaje y luego se pasan en orden, sin interpolar.
+Parpadean, saludan, celebran los lanzamientos, se asustan con las trampas y caen o bailan según el final.
+
+## Librero
+La biblioteca es un armario en 3D (`js/shelf.js`): se abren las puertas y los ocho libros flotan en corro. Con las flechas (o arrastrando) pasa el siguiente,
+y el que se elige se acerca y se abre. El librero y el teatrillo usan el mismo motor WebGL propio (`js/gl.js`), dibujado al doble o triple de la resolución de la consola.
+Si el navegador no tiene WebGL, se ven de frente y sin profundidad.
+
+## Música
+Son obras de dominio público, arregladas para esta orquesta (`musica/temas.py`, `musica/componer.py`) y tocadas nota a nota con grabaciones reales de instrumentos
+(`musica/orquesta.py`): cada muestra se afina, se adelanta lo que tarda en sonar y se pone en una sala con eco largo. La versión tranquila lleva las cuerdas con sordina.
+De cada uno hay tres versiones con los mismos compases: tranquila, tensa y desesperada. El juego pasa de una a otra en la barra de compás
+según se llena el pozo (`Logic.pressure`). Al terminar el nivel la música se apaga, suena un remate corto y queda en silencio.
+También calla en pausa y con la página oculta. El volumen se elige en Ajustes. Los efectos usan los mismos instrumentos y el acorde que está sonando.
+
+Para volver a grabarla (un minuto y pico): `python3 geiser/musica/componer.py`; los requisitos están al principio del archivo.
+Volumen medido: −25 LUFS la tranquila, −23 la tensa y −21 la desesperada, antes del volumen del juego.
+
+Muestras: [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE), de Versilian Studios y Sam Gossner (CC0). El coro y la celesta salen de FluidR3 GM, de Frank Wen (MIT).
+
+**Dificultad** (Fácil, Difícil, Pesadilla): cambia la lluvia, el margen al rebosar, la frecuencia de las trampas, la rapidez del rival y las metas.
+Cada nivel superado da más estrellas. Está ajustada con el jugador automático, no con personas.
+
+## Código
+No hay que compilar nada; solo hace falta servir la carpeta.
+```bash
+python3 -m http.server -d geiser 8123        # y abrir http://localhost:8123
+node --test geiser/test/*.test.mjs            # pruebas de las reglas, los cuentos y la música
+```
+- `js/worlds.js` libros, villanos, poderes, dificultad y capítulos
+- `js/logic.js` reglas y trampas, sin gráficos
+- `js/bot.js` jugador automático (rivales y pistas)
+- `js/pixel.js` motor de píxeles: tramado, letra de mapa de bits, ventanas y fichas · `js/icons.js` dibujos de las fichas
+- `js/gl.js` motor 3D · `js/teatro.js` libro desplegable · `js/reparto.js` personajes · `js/decorado.js` decorados · `js/trazo.js` trazo y sombreado de los dibujos
+- `js/cuentos.js` reparto, guion y narrador de cada cuento · `js/shelf.js` librero en 3D, lomos y tapas · `js/scene.js` las dos pantallas · `js/art.js` retratos y papel
+- `js/audio.js` música por capas de intensidad, remates y efectos · `js/partitura.js` compases y acordes (lo escribe `musica/componer.py`) · `audio/` grabaciones
+- `js/main.js` menús, partidas y controles

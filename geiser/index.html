@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Géiser</title>
+<meta name="claude:search" content="Géiser es un juego de puzle de acción en pixel art, con aspecto de consola portátil de dos pantallas de los años 2000. En un librero 3D que se abre se elige por el lomo uno de ocho cuentos clásicos (Caperucita, La isla del tesoro, Alicia, Oz y otros) y se juntan tres fichas iguales para lanzarlas a la superficie. A un lado, un libro desplegable en 3D con los personajes del cuento avanza hacia un final feliz o se oscurece según va la partida. Tiene 24 capítulos, ocho villanos que hacen trampas, tres dificultades y música clásica de orquesta que se desespera cuando el pozo se llena.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Titan+One&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<h1>Géiser</h1>
+<main id="shell">
+  <canvas id="view" width="192" height="128" aria-label="Pantalla de arriba: el teatrillo del cuento y el marcador"></canvas>
+  <div id="hinge"></div>
+  <canvas id="touch" width="192" height="256" tabindex="0" aria-label="Pantalla táctil: la biblioteca, los libros y el pozo de juego"></canvas>
+  <button id="fast" class="key" aria-label="Corriente: llegan más rápido"><svg viewBox="0 0 12 12"><path d="M1 1h2v2h2v2h2v-2h2v-2h2v2h-2v2h-2v2h-2v-2h-2v-2h-2zM1 6h2v2h2v2h2v-2h2v-2h2v2h-2v2h-2v2h-2v-2h-2v-2h-2z"/></svg><span>Corriente</span></button>
+  <button id="pause" class="key" aria-label="Pausa"><svg viewBox="0 0 12 12"><path d="M2 1h3v10h-3zM7 1h3v10h-3z"/></svg></button>
+</main>
+<p id="live" role="status"></p>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
