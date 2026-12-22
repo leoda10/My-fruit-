@@ -23,38 +23,38 @@ float mancha(vec2 p, vec2 c, vec2 r) { vec2 q = (p - c) / r; return 1.0 - corte(
 float lucero(vec2 p, float r) { p = abs(p) / r; return 1.0 - corte(sqrt(p.x) + sqrt(p.y), 1.0); }
 // el ojo es un dibujo: iris alto en óvalo, degradado de oscuro a claro, pupila, media luna de luz y brillos pintados
 vec3 mirada(vec3 N) {
-  float k = sign(vr.x); vec3 e = (vr - vec3(globo.x * k, globo.yz)) / globo.w; vec2 m = e.xy * globo.w / vec2(0.0219, 0.0264), p = m / iris; float q = length(p), el = asin(clamp(dot(N, arriba), -1.0, 1.0)), li = parp[k > 0.0 ? 0 : 1], az = e.x * k + 0.03;
+  float k = sign(vr.x); vec3 e = (vr - vec3(globo.x * k, globo.yz)) / globo.w; e.xz = vec2(k * (e.x * k * 0.970 - e.z * 0.242), e.z * 0.970 + e.x * k * 0.242); vec2 m = (e.xy * globo.w - vec2(0.0, 0.0026)) / vec2(0.0246, 0.0282), p = m / iris; float q = length(p), el = asin(clamp(dot(N, arriba), -1.0, 1.0)), li = parp[k > 0.0 ? 0 : 1], az = e.x * k + 0.03;
   float techo = corte(el, li - 0.115 - 0.30 * az * az); vec3 c = mix(vec3(1.0, 0.985, 0.97), vec3(0.66, 0.62, 0.82), techo);   // blanco, con la sombra de las pestañas
   vec3 ir = mix(vec3(0.62, 0.95, 0.30), vec3(0.07, 0.50, 0.26), smoothstep(-0.85, 0.05, p.y)); ir = mix(ir, vec3(0.012, 0.15, 0.12), smoothstep(-0.05, 0.75, p.y)); float a = atan(p.y, p.x); ir *= 0.90 + 0.16 * step(0.5, fract(a * 3.4 + 0.3)) * smoothstep(0.45, 0.8, q);
   ir = mix(ir, vec3(0.86, 1.0, 0.52), (1.0 - corte(length((p - vec2(0.0, -0.10)) / vec2(0.80, 0.78)), 1.0)) * corte(length((p - vec2(0.0, 0.10)) / vec2(0.80, 0.84)), 1.0) * 0.85);   // media luna de abajo
   ir = mix(ir, vec3(0.008, 0.055, 0.06), 1.0 - corte(length(p / vec2(0.42, 0.44)), 1.0)); ir = mix(ir, vec3(0.03, 0.26, 0.20), mancha(p, vec2(0.0, -0.20), vec2(0.24, 0.13)) * 0.7); ir = mix(ir, vec3(0.006, 0.075, 0.065), corte(q, 0.885)); ir = mix(ir, ir * vec3(0.42, 0.48, 0.60), techo);
-  c = mix(c, ir, 1.0 - corte(q, 1.0)); float tb = llanto * 0.05, w = tiempo * 9.0; vec2 h1 = vec2(-0.32, 0.40) + tb * vec2(sin(w), cos(w * 1.3)), h2 = vec2(0.36, -0.42) + tb * vec2(cos(w * 1.1), sin(w)); float g = 1.0 + 0.25 * llanto, vis = smoothstep(0.35, 0.6, iris);
-  float b1 = mix(mancha(m, h1, vec2(0.27, 0.23) * g), lucero(m - h1 * 0.4, 0.95 + 0.08 * sin(w * 0.5)), estrella), b2 = mancha(m, h2, vec2(0.14, 0.12) * g), b3 = max(mancha(m, vec2(-0.05, -0.66), vec2(0.07)), llanto * mancha(m, vec2(-0.40, -0.30), vec2(0.16, 0.12)));
+  c = mix(c, ir, 1.0 - corte(q, 1.0)); float tb = llanto * 0.05, w = tiempo * 9.0; vec2 h1 = vec2(-0.30, 0.38) + tb * vec2(sin(w), cos(w * 1.3)), h2 = vec2(0.36, -0.42) + tb * vec2(cos(w * 1.1), sin(w)); float g = 1.0 + 0.25 * llanto, vis = smoothstep(0.35, 0.6, iris);
+  float b1 = mix(mancha(m, h1, vec2(0.29, 0.26) * g), lucero(m - h1 * 0.4, 0.95 + 0.08 * sin(w * 0.5)), estrella), b2 = mancha(m, h2, vec2(0.14, 0.12) * g), b3 = max(mancha(m, vec2(-0.05, -0.66), vec2(0.07)), llanto * mancha(m, vec2(-0.40, -0.30), vec2(0.16, 0.12)));
   c = mix(c, vec3(1.0), max(max(b1, b2), b3 * 0.9) * vis); c = mix(c, vec3(0.80, 0.93, 1.0), llanto * corte(-el, 0.24 - 0.02 * sin(w + e.x * 40.0)) * 0.85); return c; }
 void main() {
   int tr = int(M1[vm] + 0.5); vec3 N = normalize(vn), V = normalize(ojo - vp), al = vc; float ao = va;
   if (borde > 0.0) { vec3 t = tr == 11 ? vec3(0.34, 0.20, 0.18) : tr == 16 || tr == 0 ? vec3(0.42, 0.16, 0.12) : tr == 15 ? vec3(0.22, 0.38, 0.62) : vec3(0.24, 0.16, 0.24); if (tr == 16 && al.g / al.r < 0.25) discard; o = vec4(sale(al * t), 1.0); return; }
   if (tr == 10) { o = vec4(sale(mirada(N)), 1.0); return; }
   if (tr == 13) { o = vec4(sale(al), 1.0); return; } if (tapa > 0.0) discard;
-  if (tr == 14) { o = vec4(sale(al * mix(0.72, 1.0, smoothstep(0.004, -0.004, vr.y - globo.y + 0.0665))), 1.0); return; }
+  if (tr == 14) { o = vec4(sale(al * mix(0.72, 1.0, smoothstep(0.004, -0.004, vr.y - globo.y + 0.0550))), 1.0); return; }
   if (!gl_FrontFacing && tr != 11) N = -N; float nv = clamp(dot(N, V), 0.0, 1.0);
   if (tr == 15) { vec3 c = mix(vec3(0.42, 0.78, 1.0), vec3(0.86, 0.97, 1.0), corte(N.y * 0.6 - N.x * 0.4 + 0.2, 0.0)); c = mix(c, vec3(1.0), corte(dot(N, normalize(vec3(-0.4, 0.5, 0.8))), 0.90)); o = vec4(sale(c), 1.0); return; }
   float d = dot(N, l1), s = sombra(vp + N * 0.004, 2.2), lz, bajo; vec3 osc, c;
-  if (tr == 16 && al.g / al.r < 0.25) { o = vec4(sale(al * mix(0.45, 1.0, smoothstep(0.02, -0.03, vr.y - globo.y + 0.055))), 1.0); return; }
-  if (tr == 0 || tr == 16) { osc = vec3(0.93, 0.595, 0.565); lz = min(corte(d, tr == 16 ? 0.02 : 0.10), corte(s, 0.5)); bajo = 0.0; if (tr == 0) lz *= corte(ao, 0.30); }
-  else if (tr == 11) { osc = vec3(0.66, 0.47, 0.47); lz = min(corte(d + (vx - 0.5) * 0.30, 0.10), corte(s + smoothstep(0.16, 0.34, vl) * 0.8, 0.5)); bajo = 1.0; }
+  if (tr == 16 && al.g / al.r < 0.25) { o = vec4(sale(al * mix(0.45, 1.0, smoothstep(0.02, -0.03, vr.y - globo.y + 0.0435))), 1.0); return; }
+  if (tr == 0 || tr == 16) { osc = vec3(0.93, 0.595, 0.565); lz = min(corte(d, tr == 16 ? mix(0.02, -0.34, smoothstep(-0.098, -0.080, vr.y - globo.y)) : 0.10), corte(s, 0.5)); bajo = 0.0; if (tr == 0) lz *= corte(ao, 0.30); }
+  else if (tr == 11) { osc = vec3(0.72, 0.50, 0.50); float me = vl == 0.45 ? 0.0 : 0.23 * smoothstep(0.02, 0.35, vl) * smoothstep(0.98, 0.55, vl); lz = min(min(corte(d + (vx - 0.5) * 0.20, 0.02), corte(vx, me)), corte(s + smoothstep(0.20, 0.42, vl) * 0.8, 0.5)); bajo = 1.0; }
   else if (tr == 2) { osc = vec3(0.56, 0.34, 0.46); lz = min(corte(d + (ao - 1.0) * 0.5, 0.05), corte(s, 0.5)); bajo = corte(-d, 0.45); }
   else { osc = al.b > 0.6 && al.r > 0.8 ? vec3(0.66, 0.64, 0.84) : vec3(0.56, 0.54, 0.76); lz = min(corte(d + (ao - 1.0) * 0.5, 0.08), corte(s, 0.5)); bajo = 0.0; }
   c = al * mix(osc, vec3(1.0), lz); if (tr == 2 || tr == 1) c *= mix(1.0, 0.82, bajo * (1.0 - lz)); c += al * c3 * corte(dot(N, l3), 0.25) * 0.5;
   if (tr == 11) { // hebras y anillo de luz
-    float hb = hash(floor(vc.r * 211.0)), li = smoothstep(0.10, 0.30, vl) * smoothstep(0.98, 0.80, vl), f = 0.022 + 0.02 * vl; c *= 1.0 - 0.20 * li * max(1.0 - smoothstep(0.0, f, abs(vx - 0.27)), (1.0 - smoothstep(0.0, f, abs(vx - 0.70))) * step(0.4, hb));
-    float t = dot(normalize(vt), normalize(normalize(vec3(-0.10, 0.42, 0.0)) + V)), z = abs(fract(vx * 3.0 + hb) - 0.5) * 0.11 + (hb - 0.5) * 0.06, br = (1.0 - corte(abs(t + 0.02) + z, 0.115)) * corte(nv, 0.25) * smoothstep(0.02, 0.12, vl); c = mix(c, mix(c * 1.45 + 0.10, vec3(1.0, 0.93, 0.76), 0.62), br * mix(0.35, 1.0, lz)); }
+    float hb = hash(floor(vc.r * 211.0)), li = smoothstep(0.10, 0.30, vl) * smoothstep(0.98, 0.80, vl), f = 0.022 + 0.02 * vl; c *= 1.0 - 0.15 * li * max(1.0 - smoothstep(0.0, f, abs(vx - 0.27)), (1.0 - smoothstep(0.0, f, abs(vx - 0.70))) * step(0.4, hb));
+    float t = dot(normalize(vt), normalize(normalize(vec3(-0.10, 0.42, 0.0)) + V)), z = pow(abs(vx - 0.56) * 2.0, 2.0) * 0.12, br = (1.0 - corte(abs(t + 0.05 + (hb - 0.5) * 0.05) + z, 0.075)) * corte(nv, 0.25) * smoothstep(0.02, 0.12, vl); c = mix(c, mix(c * 1.45 + 0.10, vec3(1.0, 0.93, 0.76), 0.62), br * mix(0.35, 1.0, lz)); }
   if (tr == 6) { c = al * mix(0.55, 1.05, corte(d, 0.1)); c = mix(c, vec3(1.0, 0.96, 0.8), corte(dot(normalize(l1 + V), N), 0.93)); }
   if (tr == 2) c += al * vec3(1.0, 0.55, 0.5) * corte(1.0 - nv, 0.74) * lz * 0.35;
   if (tr == 16) {
-    vec2 f = vec2(abs(vq.x), vq.y - globo.y); vec2 rb = (f - vec2(0.0655, -0.0365)) / vec2(0.0230, 0.0125); float re = exp(-dot(rb, rb) * 1.3); c = mix(c, vec3(1.0, 0.36, 0.36) * mix(0.9, 1.0, lz), re * clamp(rubor, 0.0, 1.0) * 0.62); vec2 r2 = vec2(f.x + f.y * 0.42 - 0.0500, f.y + 0.0375); float ry = clamp((rubor - 0.55) * 3.0, 0.0, 1.0), li = 0.0; for (int i = 0; i < 3; i++) li = max(li, (1.0 - corte(abs(r2.x + 0.0085 - float(i) * 0.0085) * 1000.0, 0.75)) * (1.0 - corte(abs(r2.y) * 1000.0, 5.2))); c = mix(c, vec3(0.90, 0.16, 0.18), li * ry * 0.85);
+    vec2 f = vec2(abs(vq.x), vq.y - globo.y); vec2 rb = (f - vec2(0.0640, -0.0345)) / vec2(0.0200, 0.0105); float re = exp(-dot(rb, rb) * 1.3); c = mix(c, vec3(1.0, 0.36, 0.36) * mix(0.9, 1.0, lz), re * clamp(rubor * 0.75 + 0.28, 0.0, 1.0) * 0.62); vec2 r2 = vec2(f.x + f.y * 0.42 - 0.0490, f.y + 0.0350); float ry = clamp((rubor - 0.55) * 3.0, 0.0, 1.0), li = 0.0; for (int i = 0; i < 3; i++) li = max(li, (1.0 - corte(abs(r2.x + 0.0085 - float(i) * 0.0085) * 1000.0, 0.75)) * (1.0 - corte(abs(r2.y) * 1000.0, 5.2))); c = mix(c, vec3(0.90, 0.16, 0.18), li * ry * 0.85);
     float so = smoothstep(-0.030, 0.060, f.y) * palido; c = mix(c, c * vec3(0.50, 0.57, 0.93), so * 0.85); float ra = (1.0 - corte(abs(fract(vq.x * 118.0) - 0.5), 0.10)) * smoothstep(-0.004 + 0.012 * hash(floor(vq.x * 118.0)), 0.036, f.y); c = mix(c, vec3(0.16, 0.18, 0.44), ra * clamp(palido * 1.6 - 0.6, 0.0, 1.0) * 0.5);
-    float w = 0.150 * mix(1.0, 0.6, smoothstep(0.6, 1.2, abs(vr.x) / 0.0155)); c = mix(c, vec3(0.17, 0.035, 0.035), (1.0 - corte(vl, w)) * step(0.05, vr.z)); vec2 na = vec2(vr.x - 0.0012, f.y + 0.0475); c = mix(c, vec3(0.62, 0.22, 0.17), mancha(na, vec2(0.0), vec2(0.0034, 0.00075)) * 0.75 * step(0.05, vr.z)); }
+    float w = 0.150 * mix(1.0, 0.6, smoothstep(0.6, 1.2, abs(vr.x) / 0.0135)); c = mix(c, vec3(0.17, 0.035, 0.035), (1.0 - corte(vl, w)) * step(0.05, vr.z)); vec2 na = vec2(vr.x - 0.0012, f.y + 0.0365); c = mix(c, vec3(0.62, 0.22, 0.17), mancha(na, vec2(0.0), vec2(0.0034, 0.00075)) * 0.75 * step(0.05, vr.z)); }
   o = vec4(sale(c), tr == 11 ? 0.58 : 1.0); }`;
 const VSS = COMUN + PIEL + `uniform float M1[16]; void main() { vec4 a, b, d; hueso(a, b, d); int tr = int(M1[int(m.x)] + 0.5); vec4 q = vec4(p.xyz * esc + dp, 1.0); gl_Position = tr == 13 || tr == 15 ? vec4(2.0, 2.0, 2.0, 1.0) : VP * vec4(dot(a, q), dot(b, q), dot(d, q), 1.0); }`, FSS = COMUN + 'void main() {}';
 

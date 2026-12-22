@@ -51,6 +51,10 @@ M = dict(
     suerte=((0.082, -0.170, 1.325), (-0.04, -0.08, 1), (0.05, -1, -0.05), (0.85, -0.12, -0.10, 1, 1, 0), ABAJO, 1), pulgar=((0.128, -0.215, 1.262), (-0.72, -0.62, 0.02), (-0.62, 0.76, 0.05), (-0.75, 1, 1, 1, 1, 0), (1, 0.3, -0.7), 0), borde=((0.126, -0.128, 1.505), (-0.22, 0.20, 1), (-1, 0.12, -0.2), (0.45, 0.62, 0.66, 0.70, 0.74, 0), (1, 0.15, -0.7), 0), borde2=((0.108, -0.150, 1.448), (-0.16, 0.24, 1), (-1, 0.20, -0.2), (0.55, 0.78, 0.80, 0.84, 0.88, 0), (1, 0.15, -0.7), 0),
     apoya=((0.090, -0.128, 1.368), (-0.18, 0.22, 1), (-0.8, 0.6, -0.1), (0.7, 0.9, 0.92, 0.95, 1, 0), ABAJO, 1), bocina=((0.068, -0.172, 1.388), (0.04, 0.05, 1), (-1, 0.10, 0), (0.05, 0.10, 0.12, 0.15, 0.20, 0), ABAJO, 1), mofletes=((0.060, -0.168, 1.345), (-0.10, 0.12, 1), (-0.75, 0.65, 0), PUNO, ABAJO, 1), colganteL=((0.130, -0.060, 0.960), (0.12, -0.20, -1), (-1, 0, -0.1), SUELTA, (0.6, 1, 0.2), 0),
 )
+def _baja(q):
+    """Las posturas se midieron con otra cabeza: aquí se ajustan a la de ahora, más baja y de barbilla corta."""
+    (x, y, z), *r = q; k = min(1, max(0, (z - 1.22) / 0.12)); return ((x, y + (0.006 if r[-1] else 0), 1.434 + (z - 1.515) * 0.87 if r[-1] else z - 0.066 * k), *r)
+M = {n: _baja(q) for n, q in M.items()}
 # caras de anime
 CALMA, RISA, BRILLO, PICARA = dict(sonrie=0.45), dict(feliz=1, sonrie=1, abre=0.85, cejaalta=0.6, rubor=0.55), dict(abre=0.85, sonrie=0.8, abreojo=0.6, cejaalta=1, estrella=1, rubor=0.45), dict(gato=1, sonrie=0.6, cejaalta=0.3, rubor=0.3, achina=0.3)
 GRITO, SHOCK, NERVIO, APURO = dict(abre=1, ancha=0.7, cejaalta=0.8, abreojo=0.5, sonrie=0.2), dict(abre=0.8, redonda=0.9, abreojo=1, cejaalta=1, iris=-0.45, palido=0.8), dict(ondula=1, triste=0.5, ancha=0.5, cejadentro=1, apena=0.5, gota=1, palido=0.35, iris=-0.08), dict(prieta=1, ancha=1, abre=0.40, triste=0.7, cejadentro=1, abreojo=0.5, gota=1, palido=0.65, iris=-0.25)
