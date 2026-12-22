@@ -35,6 +35,7 @@ const DRAW = {
     }
     x.fill();
   },
+  drop(x) { x.fillStyle = '#fff'; x.beginPath(); x.arc(32, 32, 26, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,1)'; x.beginPath(); x.arc(24, 24, 7, 0, 7); x.fill(); },
   puff(x) { x.fillStyle = 'rgba(255,255,255,.85)'; x.beginPath(); x.arc(32, 32, 24, 0, 7); x.fill(); },
 };
 
@@ -59,7 +60,7 @@ export class Particles {
 
   emit(kind, pos, n = 1, o = {}) {
     for (let i = 0; i < n; i++) {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texture(kind), transparent: true, depthWrite: false }));
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texture(kind), transparent: true, depthWrite: false, color: o.color ?? 0xffffff }));
       const size = (o.size ?? 0.12) * (0.7 + Math.random() * 0.6);
       const sp = o.spread ?? 0.3;
       s.scale.set(size, size, 1);

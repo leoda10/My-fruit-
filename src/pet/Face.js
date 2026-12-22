@@ -48,6 +48,24 @@ function cheeks(x, a = 0.75) {
   x.beginPath(); x.ellipse(224, 156, 20, 12, 0, 0, 7); x.fill();
 }
 
+function eyeTiny(x, cx, y) { // ojos muy abiertos de susto, con la pupila chiquita
+  x.fillStyle = '#fff'; stroke(x, 5);
+  x.beginPath(); x.ellipse(cx, y, 20, 23, 0, 0, 7); x.fill(); x.stroke();
+  x.fillStyle = INK; x.beginPath(); x.arc(cx, y, 6, 0, 7); x.fill();
+}
+function mouthTeeth(x) { // dientes apretados
+  x.fillStyle = '#fff'; stroke(x, 5);
+  x.beginPath(); x.roundRect(100, MOUTH_Y - 4, 56, 24, 10); x.fill(); x.stroke();
+  x.lineWidth = 3;
+  x.beginPath(); x.moveTo(102, MOUTH_Y + 8); x.lineTo(154, MOUTH_Y + 8);
+  for (const px of [114, 128, 142]) { x.moveTo(px, MOUTH_Y - 2); x.lineTo(px, MOUTH_Y + 18); }
+  x.stroke();
+}
+function sweat(x, cx, y) {
+  x.fillStyle = '#8fdcff'; x.strokeStyle = '#2f7fb8'; x.lineWidth = 3;
+  x.beginPath(); x.moveTo(cx, y - 18); x.quadraticCurveTo(cx + 16, y + 4, cx, y + 10); x.quadraticCurveTo(cx - 16, y + 4, cx, y - 18); x.fill(); x.stroke();
+}
+
 const EXPR = {
   happy(x, blink) { cheeks(x); (blink ? eyeLine : eyeOpen)(x, EYE_L, EYE_Y); (blink ? eyeLine : eyeOpen)(x, EYE_R, EYE_Y); mouthSmile(x); },
   tickle(x) { cheeks(x, 1); eyeHappy(x, EYE_L, EYE_Y); eyeHappy(x, EYE_R, EYE_Y); mouthBig(x); },
@@ -57,6 +75,8 @@ const EXPR = {
   surprised(x) { cheeks(x); eyeOpen(x, EYE_L, EYE_Y, 1.2); eyeOpen(x, EYE_R, EYE_Y, 1.2); mouthO(x, 12); },
   sleep(x) { cheeks(x, 0.6); eyeSleep(x, EYE_L, EYE_Y); eyeSleep(x, EYE_R, EYE_Y); mouthO(x, 6); },
   grumpy(x) { cheeks(x, 0.4); brows(x, false); eyeLine(x, EYE_L, EYE_Y); eyeLine(x, EYE_R, EYE_Y); mouthWavy(x); },
+  worried(x) { cheeks(x, 0.4); brows(x, true); eyeOpen(x, EYE_L, EYE_Y + 4, 0.95); eyeOpen(x, EYE_R, EYE_Y + 4, 0.95); mouthWavy(x); sweat(x, 226, 62); },
+  scared(x) { cheeks(x, 0.25); brows(x, true); eyeTiny(x, EYE_L, EYE_Y + 6); eyeTiny(x, EYE_R, EYE_Y + 6); mouthTeeth(x); sweat(x, 228, 58); sweat(x, 28, 74); },
   blow(x) { cheeks(x, 1); eyeHappy(x, EYE_L, EYE_Y); eyeHappy(x, EYE_R, EYE_Y); mouthO(x, 7); },
   eat_open(x) { cheeks(x, 1); eyeHappy(x, EYE_L, EYE_Y); eyeHappy(x, EYE_R, EYE_Y); mouthChomp(x); },
   eat_closed(x) { cheeks(x, 1); eyeHappy(x, EYE_L, EYE_Y); eyeHappy(x, EYE_R, EYE_Y); mouthWavy(x); },

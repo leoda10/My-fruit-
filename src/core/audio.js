@@ -41,6 +41,17 @@ const SOUNDS = {
   spark: () => { tone(1800, 0.06, 'square', 0.6, 0.03); tone(900, 0.3, 'sine', 1.6, 0.05, 0.05); },
   pop: () => tone(520 + Math.random() * 500, 0.08, 'sine', 2.4, 0.06),
   blow: () => { for (let i = 0; i < 6; i++) tone(180 + Math.random() * 90, 0.08, 'sawtooth', 0.7, 0.02, i * 0.05); },
+  // Frutiderrumbe
+  fMove: () => tone(300, 0.035, 'square', 1.1, 0.02),
+  fTurn: () => tone(520, 0.06, 'square', 1.35, 0.03),
+  fLock: () => { tone(170, 0.09, 'triangle', 0.6, 0.09); },
+  fDrop: () => { tone(120, 0.16, 'sine', 0.45, 0.14); tone(90, 0.08, 'square', 0.6, 0.04); },
+  fSeed: () => [440, 660, 990, 1320].forEach((f, i) => tone(f, 0.14, 'sawtooth', 1.3, 0.03, i * 0.05)),
+  fLevel: () => [659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.13, 'square', 1, 0.04, i * 0.09)),
+  zap: () => { for (let i = 0; i < 9; i++) tone(i % 2 ? 1500 : 190, 0.05, 'sawtooth', 0.6, 0.035, i * 0.07); },
+  crash: () => { for (let i = 0; i < 16; i++) tone(70 + Math.random() * 130, 0.14, i % 3 ? 'triangle' : 'square', 0.5, 0.07, i * 0.07 + Math.random() * 0.05); },
+  bones: () => { for (let i = 0; i < 5; i++) tone(900 + Math.random() * 500, 0.025, 'square', 0.8, 0.025, i * 0.06); },
+  lose: () => [392, 370, 349, 294, 196].forEach((f, i) => tone(f, i === 4 ? 0.7 : 0.2, 'triangle', i === 4 ? 0.8 : 1, 0.08, i * 0.2)),
   // melodía de fiesta original (no es la canción de cumpleaños)
   fanfare: () => {
     const N = { C5: 523, D5: 587, E5: 659, F5: 698, G5: 784, A5: 880, B5: 988, C6: 1047, D6: 1175, E6: 1319 };
@@ -61,5 +72,12 @@ export const audio = {
   },
   toggle() { enabled = !enabled; return enabled; },
   get enabled() { return enabled; },
+  /** Una nota suelta (para la música de los minijuegos). */
+  note(freq, dur, type, vol) { try { tone(freq, dur, type, 1, vol); } catch { /* audio bloqueado */ } },
+  /** Jugo: una burbujita ascendente, más aguda en cada combo. */
+  juice(chain = 1, count = 1) {
+    const base = 392 * Math.pow(1.122, Math.min(chain - 1, 8) * 2);
+    [1, 1.26, 1.5, 2, 2.52].slice(0, 2 + count).forEach((k, i) => { try { tone(base * k, 0.13, 'square', 1.05, 0.04, i * 0.06); } catch { /* */ } });
+  },
   play(name) { try { SOUNDS[name]?.(); } catch { /* audio bloqueado */ } },
 };

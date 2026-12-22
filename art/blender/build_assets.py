@@ -523,9 +523,134 @@ def build_party():
     export("party")
 
 
+def rib(name, R, r, z, material, parent, gap=0.0, seg=22, tilt=0.0):
+    """Costilla: un aro (radio R, grosor r) a la altura z, abierto por delante."""
+    bm = bmesh.new()
+    rings = []
+    for i in range(seg + 1):
+        a = gap + (math.tau - 2 * gap) * i / seg
+        ring = []
+        for k in range(7):
+            b = k / 7 * math.tau
+            q = R + r * math.cos(b)
+            ring.append(bm.verts.new((q * math.sin(a), -q * math.cos(a), r * math.sin(b) - tilt * math.cos(a))))
+        rings.append(ring)
+    for lo, hi in zip(rings, rings[1:]):
+        for k in range(7):
+            bm.faces.new((lo[k], hi[k], hi[(k + 1) % 7], lo[(k + 1) % 7]))
+    bm.faces.new(rings[0])
+    bm.faces.new(list(reversed(rings[-1])))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return link(name, bm, material, parent, (0, 0, z), smooth=True)
+
+
+def build_frutiderrumbe():
+    """Minijuego: el esqueleto de la fresa (mismas medidas y nombres que la fresa),
+    el marco del tablero (1 unidad = 1 cajita, tablero de 8 x 14) y el huerto."""
+    reset()
+    bone, dark = mat("Bone", "#fff4dc"), mat("Hollow", "#2b1524")
+    shade, wilt = mat("BoneShade", "#e2cfae"), mat("Wilt", "#8c7a3f")
+    glow = mat("Glow", "#ff5d7f")
+
+    skel = empty("Skel")
+    sq = empty("SkelSquash", skel)
+    # calavera: la mitad de arriba de la fresa
+    skull = [(0, 0.215), (0.12, 0.215), (0.2, 0.228), (0.238, 0.26), (0.255, 0.32), (0.24, 0.4), (0.18, 0.47), (0.09, 0.5), (0, 0.505)]
+    lathe("Skull", skull, bone, sq, seg=28).location.z = LIFT
+    for sx in (-1, 1):
+        ball(f"Socket{sx}", 1, (0.082 * sx, -0.222, LIFT + 0.335), dark, sq, scale=(0.052, 0.028, 0.06), rot=(0, 0.18 * sx, 0.33 * sx))
+        ball(f"Pupil{sx}", 0.013, (0.08 * sx, -0.25, LIFT + 0.335), glow, sq, seg=8, rings=6)
+        ball(f"Nose{sx}", 1, (0.011 * sx, -0.252, LIFT + 0.27), dark, sq, scale=(0.009, 0.008, 0.017), seg=8, rings=6, rot=(0, -0.4 * sx, 0))
+    for i in range(6):  # dientes de arriba
+        a = (i - 2.5) * 0.17
+        box(f"Tooth{i}", (0.034, 0.016, 0.034), (0.212 * math.sin(a), -0.212 * math.cos(a), LIFT + 0.212), bone, sq, bevel=0.006, rot=(0, 0, a))
+    # huequitos donde iban las semillas
+    for i, (a, z) in enumerate(((1.25, 0.3), (-1.25, 0.3), (1.0, 0.41), (-1.0, 0.41), (0.32, 0.445), (-0.32, 0.445), (1.7, 0.37), (-1.7, 0.37),
+                                (2.3, 0.3), (-2.3, 0.3), (3.0, 0.38))):
+        r = radius_at(z)
+        ball(f"Pit{i}", 1, (r * math.sin(a), -r * math.cos(a), LIFT + z), shade, sq, scale=(0.012, 0.006, 0.018), seg=8, rings=5, rot=(0, 0, a))
+    # mandíbula (aparte: castañetea)
+    jaw = empty("Jaw", sq, (0, 0.05, LIFT + 0.2))
+    bm_jaw = rib("JawBone", 0.175, 0.02, -0.035, bone, jaw, gap=0.0)
+    bm_jaw.scale = (1, 1, 1.25)
+    bm_jaw.location.y = -0.05
+    for i in range(5):
+        a = (i - 2) * 0.19
+        box(f"ToothB{i}", (0.03, 0.014, 0.028), (0.18 * math.sin(a), -0.05 - 0.18 * math.cos(a), -0.008), bone, jaw, bevel=0.005, rot=(0, 0, a))
+    # columna y costillas, que se angostan como una fresa
+    for i in range(5):
+        ball(f"Vert{i}", 1, (0, 0.03, LIFT + 0.17 - i * 0.036), bone, sq, scale=(0.03, 0.03, 0.017), seg=10, rings=6)
+    for i, (R_, z) in enumerate(((0.165, 0.118), (0.135, 0.076), (0.095, 0.038))):
+        rib(f"Rib{i}", R_, 0.0125, LIFT + z, bone, sq, gap=0.2, tilt=0.012)
+    ball("Hip", 1, (0, 0, LIFT + 0.008), bone, sq, scale=(0.075, 0.055, 0.022), seg=14, rings=8)
+    # corona marchita
+    crown = empty("SkelCrown", sq, (0, 0, LIFT + 0.49))
+    for i in range(6):
+        piv = empty(f"WiltPivot{i}", crown)
+        piv.rotation_euler = (0, 0, i / 6 * math.tau + 0.3)
+        lf = ball(f"Wilt{i}", 1, (0, -0.09, -0.014), wilt, piv, scale=(0.036, 0.1, 0.012), seg=10, rings=6)
+        lf.rotation_euler = (0.32 + 0.1 * (i % 3), 0, 0.15 * (i % 2))
+    cyl("WiltStem", 0.013, 0.07, (0.02, 0, 0.03), wilt, crown, r2=0.008, seg=8, rot=(0, 0.75, 0))
+    # huesitos de brazos y piernas
+    for side, sx in (("L", -1), ("R", 1)):
+        sh = empty(f"SkelArm{side}", sq, (0.2 * sx, -0.02, LIFT + 0.17))
+        cyl(f"ArmBone{side}", 0.012, 0.1, (0.04 * sx, 0, -0.035), bone, sh, seg=8, rot=(0, -0.85 * sx, 0))
+        for k, (dx, dz) in enumerate(((0.0, 0.008), (0.012, -0.008))):
+            ball(f"ArmTop{side}{k}", 0.017, (dx * sx, 0, dz), bone, sh, seg=8, rings=6)
+        for k in range(3):
+            ball(f"Hand{side}{k}", 1, ((0.083 + 0.012 * k) * sx, 0.018 * (k - 1), -0.07 - 0.004 * k), bone, sh, scale=(0.02, 0.011, 0.012), seg=8, rings=6)
+        hip = empty(f"SkelFoot{side}", skel, (0.055 * sx, 0, 0.085))
+        cyl(f"LegBone{side}", 0.012, 0.06, (0, 0, -0.03), bone, hip, seg=8)
+        ball(f"Knee{side}", 0.018, (0, 0, 0), bone, hip, seg=8, rings=6)
+        for k in range(3):
+            ball(f"Toe{side}{k}", 1, (0.017 * (k - 1), -0.03, -0.068), bone, hip, scale=(0.012, 0.036, 0.015), seg=8, rings=6)
+
+    # ---------------- tablero: piezas sueltas para que se puedan derrumbar
+    w1, w2, w3 = mat("FrameWood", "#c98a4b"), mat("BackWood", "#6b4436"), mat("BackWood2", "#5f3b30")
+    brass, leaf = mat("Brass", "#f0b93a"), mat("VineLeaf", "#4fbf5a")
+    fr = empty("Frame")
+    for side, sx in (("L", -1), ("R", 1)):
+        for k in range(3):  # cada poste son 3 tramos
+            box(f"Post{side}{k}", (0.6, 1.35, 4.85), (4.32 * sx, 0, 2.35 + k * 4.85), w1, fr, bevel=0.07)
+            box(f"Band{side}{k}", (0.68, 1.43, 0.32), (4.32 * sx, 0, 0.35 + k * 4.85), brass, fr, bevel=0.05)
+        ball(f"Cap{side}", 0.42, (4.32 * sx, 0, 14.75), brass, fr, seg=14, rings=10)
+    for k in range(2):
+        box(f"Base{k}", (4.66, 1.5, 0.55), (-2.33 + 4.66 * k, 0, -0.3), w1, fr, bevel=0.07)
+    for i in range(8):
+        for k in range(3):
+            box(f"Back{i}_{k}", (0.985, 0.14, 4.72), (-3.5 + i, 0.64, 2.36 + k * 4.733), w2 if (i + k) % 2 else w3, fr, bevel=0.03)
+    # enredadera en los postes
+    for i in range(9):
+        sx = -1 if i % 2 else 1
+        z = 1.6 + i * 1.45
+        ball(f"Vine{i}", 1, (4.32 * sx + 0.16 * math.sin(i * 2.1), -0.74, z), leaf, fr, scale=(0.24, 0.07, 0.15), seg=8, rings=6, rot=(0, 0.7 * sx * math.cos(i), 0))
+
+    # ---------------- huerto
+    trunk, green, green2 = mat("Trunk", "#8a5a38"), mat("Tree", "#5cbf4e"), mat("Tree2", "#79d160")
+    red, fence = mat("Apple", "#ff5b5b"), mat("FenceMat", "#fff1d6")
+    tree = empty("Tree")
+    cyl("TrunkMesh", 0.55, 4, (0, 0, 2), trunk, tree, r2=0.38, seg=10)
+    for i, (x, y, z, r) in enumerate(((0, 0, 5.6, 2.2), (-1.5, 0.3, 4.7, 1.5), (1.5, 0.2, 4.8, 1.55), (0.3, -0.5, 6.9, 1.35))):
+        ball(f"Foliage{i}", r, (x, y, z), green if i % 2 else green2, tree, scale=(1, 0.9, 0.88), seg=14, rings=10)
+    for i, (x, y, z) in enumerate(((-0.9, -1.9, 5.3), (0.8, -1.95, 6.1), (1.9, -1.2, 4.6), (-1.9, -1.0, 4.5), (0.1, -2.0, 4.7))):
+        ball(f"Apple{i}", 0.27, (x, y, z), red, tree, seg=10, rings=7)
+    fen = empty("Fence")
+    for i in range(4):
+        box(f"Picket{i}", (0.5, 0.16, 2.2), (-2.1 + i * 1.4, 0, 1.1), fence, fen, bevel=0.08)
+    for z in (0.7, 1.6):
+        box(f"Rail{z}", (5.6, 0.12, 0.28), (0, 0.12, z), fence, fen, bevel=0.04)
+    stool = empty("Stool")  # cajón donde se para la fruta
+    for i in range(3):
+        box(f"Slat{i}", (3.1, 0.12, 0.36), (0, -1.3, 0.25 + i * 0.44), w1, stool, bevel=0.04)
+    box("StoolIn", (2.9, 2.5, 1.2), (0, 0, 0.64), w2, stool)
+    box("StoolTop", (3.3, 2.8, 0.18), (0, 0, 1.36), w1, stool, bevel=0.05)
+    export("frutiderrumbe")
+
+
 if __name__ == "__main__":
     build_strawberry()
     build_room()
     build_hand()
     build_foods()
     build_party()
+    build_frutiderrumbe()

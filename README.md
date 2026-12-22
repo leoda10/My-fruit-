@@ -7,16 +7,18 @@ Se juega en el navegador, en computadora y en iPad.
 - **Toca a la fresa** para hacerle cosquillas.
 - **Mantén presionado y arrastra** para cargarla. Suéltala en la cama para que duerma o en la bañera para bañarla.
 - **Toca el plato** para servir comida, **la pelota** para jugar y **el suelo** para que camine ahí.
+- **Minijuegos → Frutiderrumbe**: llena filas de cajitas de fruta para hacer jugo antes de que todo se derrumbe.
 - Sus necesidades (comida, alegría, energía, limpieza) bajan con el tiempo, incluso con el juego cerrado.
 
 ## Estructura
 ```
-art/blender/build_assets.py   Script de Blender que modela la fresa y la casa → public/models/*.glb
-public/models/                Modelos 3D exportados (glTF binario)
+art/blender/build_assets.py   Script de Blender que modela la fresa y la casa → public/models/*.json
+public/models/                Modelos 3D exportados (glTF en texto)
 src/main.js                   Arranque: motor 3D, cámara, luces, bucle del juego
 src/core/                     Estado y guardado, sonido, entrada (ratón / táctil)
 src/pet/                      La fruta: animación y acciones (Pet), decisiones (Brain), caras (Face), mano mágica (MagicHand)
 src/world/                    La casa (Room), texturas pintadas y sombreado horneado (paint), partículas, toon
+src/games/frutiderrumbe/      Minijuego: reglas (logic), escena (Frutiderrumbe), fresa espectadora (Berry), botones y letreros (Panel)
 src/ui/                       Interfaz sobre el juego (Hud)
 ```
 
@@ -38,5 +40,6 @@ npm run assets     # regenerar modelos (requiere el módulo bpy de Blender: pip 
    - ✅ Pastel de cumpleaños especial con cinemática: luces apagadas, vela, gorrito, decoraciones, globos 3D.
 5. ⏳ Repertorio de frutas a partir de los dibujos: elegir fruta y ponerle nombre.
 6. Cinemática de llegada: la fruta llega por correo en una caja.
-7. Minijuegos, monedas y tienda de comida.
+7. ⏳ Minijuegos, monedas y tienda de comida.
+   - ✅ Frutiderrumbe: juego original de cajitas que caen, con la fresa reaccionando al lado y derrumbe al perder.
 8. Personalización: sombreros, ropa, muebles. Música y pulido.

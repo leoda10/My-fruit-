@@ -19,6 +19,7 @@ const PANELS = {
       <li><b>Toca el plato</b> para servirle comida.</li>
       <li><b>Toca la pelota</b> para patearla, o <b>agárrala y lánzala</b> con un movimiento rápido: ¡irá a buscarla!</li>
       <li><b>Toca los cubos</b>: hará una torre o una pirámide. Si ya están apilados, ¡los tumba! La pelota también los tira.</li>
+      <li><b>Minijuegos</b>: juega Frutiderrumbe. Tu fresa te echa porras… y si pierdes, ¡queda en los huesos!</li>
       <li>Toca el <b>suelo</b> para que camine ahí.</li>
       <li>Toca la cama o la bañera y ella irá sola.</li>
     </ul>
@@ -26,7 +27,7 @@ const PANELS = {
   },
   games: {
     title: 'Minijuegos',
-    body: '<p>¡Muy pronto! Aquí estarán los minijuegos para ganar monedas y comprarle sombreros.</p>',
+    body: '<div id="games"></div><p>Más minijuegos muy pronto.</p>',
   },
 };
 
@@ -70,6 +71,35 @@ export class Hud {
     this.$('#p-body').innerHTML = PANELS[id].body;
     this.$('#panel').classList.remove('hidden');
     this.$('#p-close').focus();
+  }
+
+  /** Lista de minijuegos: [{ id, name, text, icon, record }]. */
+  openGames(list, onPick) {
+    this.openPanel('games');
+    const box = this.$('#games');
+    box.innerHTML = list.map((g) => `
+      <button class="game" data-game="${g.id}">
+        <img src="${g.icon}" alt="">
+        <span><b>${g.name}</b>${g.text}${g.record ? `<em>Récord: ${g.record.toLocaleString('es')}</em>` : ''}</span>
+      </button>`).join('');
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('.game');
+      if (b) { this.closePanel(); onPick(b.dataset.game); }
+    });
+  }
+
+  /** Cortinilla: se cierra un círculo, cambia la escena y se abre. */
+  wipe(change) {
+    const w = this.$('#wipe');
+    if (w.classList.contains('on')) return;
+    w.classList.add('on');
+    setTimeout(() => { change(); setTimeout(() => w.classList.remove('on'), 60); }, 430);
+  }
+
+  /** Muestra u oculta todo lo de la casa mientras se juega un minijuego. */
+  showMini(on) {
+    this.$('#app').classList.toggle('in-mini', on);
+    this.$('#mini').classList.toggle('hidden', !on);
   }
 
   closePanel() { this.$('#panel').classList.add('hidden'); }

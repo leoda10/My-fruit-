@@ -11,6 +11,8 @@ import { MagicHand } from './pet/MagicHand.js';
 import { dailyGift, FoodModels, FOODS } from './pet/foods.js';
 import { Party } from './pet/Party.js';
 import { Pet } from './pet/Pet.js';
+import { Frutiderrumbe } from './games/frutiderrumbe/Frutiderrumbe.js';
+import { gameIcon } from './games/frutiderrumbe/fruits.js';
 import { Hud } from './ui/Hud.js';
 import { paintRoom, setBlob } from './world/paint.js';
 import { Particles } from './world/Particles.js';
@@ -50,6 +52,7 @@ scene.add(hemi, sun);
 const RETRO_LINES = 400;
 const SETTINGS_KEY = 'mi-frutita-ajustes';
 let retro = true;
+let mini = null; // el minijuego
 try { retro = JSON.parse(localStorage.getItem(SETTINGS_KEY))?.retro ?? true; } catch { /* sin ajustes */ }
 
 // ---------------------------------------------------------------- cámara
@@ -70,6 +73,7 @@ function resize() {
   // alejar la cámara lo justo para que el cuarto entero quepa
   const vf = THREE.MathUtils.degToRad(camera.fov / 2);
   const hf = Math.atan(Math.tan(vf) * camera.aspect);
+  mini?.layout(w, h);
   camDist = (3.3 / Math.sin(Math.min(vf, hf))) * 0.74;
 }
 // ---------------------------------------------------------------- carga
@@ -77,9 +81,9 @@ async function main() {
   const loader = new GLTFLoader();
   const base = import.meta.env.BASE_URL;
   let done = 0;
-  const load = (name) => loadModel(loader, base + 'models/' + name).then((m) => { hud.progress(++done / 5); return m; });
-  const [roomGltf, petGltf, handGltf, foodsGltf, partyGltf] = await Promise.all(
-    ['room', 'strawberry', 'hand', 'foods', 'party'].map((n) => load(n + '.json')));
+  const load = (name) => loadModel(loader, base + 'models/' + name).then((m) => { hud.progress(++done / 6); return m; });
+  const [roomGltf, petGltf, handGltf, foodsGltf, partyGltf, fruGltf] = await Promise.all(
+    ['room', 'strawberry', 'hand', 'foods', 'party', 'frutiderrumbe'].map((n) => load(n + '.json')));
   createRenderer();
 
   toonify(petGltf.scene, { shadows: false });
@@ -129,6 +133,13 @@ async function main() {
     if (closeup.feed(id)) hud.updateTray();
   });
 
+  mini = new Frutiderrumbe({
+    gltfScene: fruGltf.scene, petRoot, footY: pet.footY, audio, state,
+    onExit: () => hud.wipe(() => { inMini = false; hud.showMini(false); input.enabled = true; persist(); clock.getDelta(); say('¡Otra vez, otra vez!', 2); }),
+  });
+  let inMini = false;
+  const playMini = () => hud.wipe(() => { inMini = true; hud.showMini(true); mini.open(); });
+
   room.setBowl(state.bowlFull);
   if (state.durmiendo) {
     pet.pos.copy(room.spots.bedCenter).setY(0);
@@ -136,7 +147,7 @@ async function main() {
     pet.startSleep();
   }
 
-  if (import.meta.env.DEV) window.__game = { pet, room, state, camera, scene, renderer, party, closeup, blocks };
+  if (import.meta.env.DEV) window.__game = { pet, room, state, camera, scene, renderer, party, closeup, blocks, mini, hud };
 
   // ------------------------------------------------------------ toques
   const holdPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.92);
@@ -259,7 +270,14 @@ async function main() {
   document.getElementById('b-back').addEventListener('click', () => closeup.leave());
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeup.leave(); });
   document.getElementById('b-help').addEventListener('click', () => { audio.play('ui'); hud.openPanel('help'); });
-  document.getElementById('b-games').addEventListener('click', () => { audio.play('ui'); hud.openPanel('games'); });
+  document.getElementById('b-games').addEventListener('click', () => { audio.play('ui'); 
+    if (party.active) return;
+    if (pet.asleep) { say('Zzz… (está dormida)'); return; }
+    hud.openGames([{
+      id: 'frutiderrumbe', name: 'Frutiderrumbe', text: 'Acomoda las cajitas de fruta y haz jugo antes de que todo se derrumbe.',
+      icon: gameIcon(), record: state.recordDerrumbe,
+    }], () => { input.enabled = false; playMini(); });
+  });
 
   const startBtn = document.getElementById('b-start');
   startBtn.disabled = false;
@@ -295,6 +313,13 @@ async function main() {
     const dt = Math.min(clock.getDelta(), 0.05);
     time += dt;
     tick(state, dt / 60, pet.asleep);
+    if (inMini) { // la casa espera mientras se juega
+      mini.update(dt, time);
+      mini.render(renderer);
+      saveT += dt;
+      if (saveT > 5) { saveT = 0; persist(); }
+      return;
+    }
     brain.update(dt);
     pet.update(dt, time);
     hand.update(dt, time, handTarget());

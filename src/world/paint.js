@@ -41,7 +41,7 @@ function brush(x, s, n, alpha, dark = true, rMin = 2, rMax = 8) {
   }
 }
 
-const TEX = {
+export const TEX = {
   wood: () => makeTexture(128, (x, s) => {
     for (let i = 0; i < 26; i++) {
       const x0 = R(4, s - 4), amp = R(1, 4), f = R(0.02, 0.06), ph = R(0, 6);
@@ -177,7 +177,7 @@ function fitUV(mesh) {
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 }
 
-function boxUV(mesh, su, sv, local) {
+export function boxUV(mesh, su, sv, local) {
   const g = mesh.geometry, pos = g.attributes.position, nor = g.attributes.normal;
   const m = local ? new THREE.Matrix4() : mesh.matrixWorld;
   const nm = new THREE.Matrix3().getNormalMatrix(m);
