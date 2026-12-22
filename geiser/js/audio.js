@@ -82,7 +82,7 @@ function tick() {
     if (i % 4 === 0 || i % 8 === 3) note(hz(r - 24 + deg(chord + (i % 8 === 3 ? 4 : 0))), t, len * 1.7, 'triangle', 0.24, music);
     if (i % 2) for (const k of [0, 2, 4]) note(hz(r - 12 + deg(chord + k)), t, len * 0.8, 'sine', 0.055, music);
     const l = song.lead[i % 32];
-    if (l !== null && (i < 48 || i % 2 === 0)) { note(hz(r + deg(l)), t, len * 1.9, 'sine', 0.13, music); note(hz(r + 12 + deg(l)), t, len * 0.6, 'sine', 0.04, music); }
+    if (l !== null && (i < 48 || i % 2 === 0)) { note(hz(r + deg(l)), t, len * 1.7, 'square', 0.045, music); note(hz(r + 12 + deg(l)), t + len * 0.5, len * 0.7, 'square', 0.014, music); }
     noise(t, i % 4 === 2 ? 0.09 : 0.03, i % 4 === 2 ? 0.07 : 0.03, 5000, 7000, music);
     nextT += len; beat++;
   }

@@ -46,16 +46,16 @@ export const RIVALS = {
 
 // goal: launch (cuántas), boost (empujones en el aire), chain (cadena de), raft (de una vez), survive (segundos), rival
 export const JOURNEY = [
-  { world: 'laguna', goal: 'launch', n: 40, text: 'Devuelve 40 criaturas a la superficie', tip: 'Junta tres iguales, en fila o en columna. Saldrán disparadas con todo lo que tengan encima.' },
-  { world: 'laguna', goal: 'boost', n: 5, text: 'Da 5 empujones en el aire', tip: 'Un grupo que sube también se puede ordenar. Junta otras tres iguales dentro de él y volverá a coger fuerza.' },
+  { world: 'laguna', goal: 'launch', n: 40, text: 'Devuelve 40 criaturas a la superficie', tip: 'Junta tres iguales, en fila o en columna. ¡Suben con lo que tengan encima!' },
+  { world: 'laguna', goal: 'boost', n: 5, text: 'Da 5 empujones en el aire', tip: 'Junta otras tres dentro del grupo que sube y cogerá más fuerza.' },
   { world: 'algas', goal: 'launch', n: 90, time: 120, text: 'Devuelve 90 criaturas en 2 minutos', tip: 'Mantén pulsado Corriente para que lleguen más rápido.' },
   { world: 'algas', goal: 'rival', rival: 'tenaza', text: 'Gana a Tenaza', tip: 'Cada grupo grande que lanzas le manda espuma al rival.' },
-  { world: 'arrecife', goal: 'chain', n: 3, text: 'Consigue una cadena de 3', tip: 'Si un grupo aterriza y enciendes otro trío al momento, la cadena sigue.' },
+  { world: 'arrecife', goal: 'chain', n: 3, text: 'Consigue una cadena de 3', tip: 'Remata en el aire, o justo al aterrizar, y la cadena sigue.' },
   { world: 'barco', goal: 'launch', n: 70, text: 'Devuelve 70 criaturas pesadas', tip: 'Aquí un solo chorro no basta. Prepara dos tríos antes de empezar.' },
-  { world: 'barco', goal: 'rival', rival: 'percebe', text: 'Gana a Don Percebe', tip: 'La espuma se convierte en criaturas poco después de caer.' },
-  { world: 'hielo', goal: 'raft', n: 20, text: 'Lanza 20 de un solo grupo', tip: 'Los tríos en fila levantan tres columnas a la vez. Hazlos cerca del fondo.' },
+  { world: 'barco', goal: 'rival', rival: 'percebe', text: 'Gana a Don Percebe', tip: 'La espuma se vuelve criatura poco después de caer.' },
+  { world: 'hielo', goal: 'raft', n: 20, text: 'Lanza 20 de un solo grupo', tip: 'Haz un trío en fila cerca del fondo: levanta tres columnas.' },
   { world: 'chimeneas', goal: 'survive', n: 90, text: 'Aguanta 90 segundos', tip: 'Los tríos en columna limpian al instante.' },
-  { world: 'fosa', goal: 'boost', n: 10, text: 'Da 10 empujones en el aire', tip: 'Cuando el frasco se llene, usa tu poder: Brío va muy bien aquí.' },
+  { world: 'fosa', goal: 'boost', n: 10, text: 'Da 10 empujones en el aire', tip: 'Cuando se llene el frasco, usa tu poder. Aquí Brío va genial.' },
   { world: 'remolino', goal: 'launch', n: 160, time: 150, text: 'Devuelve 160 criaturas en 2:30', tip: 'Mira la marea. Lanza cuando el agua esté ligera.' },
   { world: 'remolino', goal: 'rival', rival: 'lucerna', text: 'Gana a Lucerna y calma el remolino', tip: 'Último tramo. Cadenas largas, mucha espuma.' },
 ];

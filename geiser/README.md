@@ -6,6 +6,11 @@ junta tres iguales y saldrán a chorro hacia la superficie con todo lo que tenga
 El género (lanzar bloques hacia arriba en vez de borrarlos) viene de los puzles de Nintendo DS de los 2000.
 El nombre, los personajes, los mundos, los dibujos, la música y el código son propios.
 
+## Estilo
+Imita las limitaciones de una portátil de dos pantallas de los 2000: 192 px de ancho por pantalla, 5 bits por canal,
+bordes sin suavizar, degradados tramados y todos los píxeles del mismo tamaño al ampliar. En vertical las pantallas se apilan;
+en horizontal se abren como un libro. No hay imágenes: todo se dibuja con código.
+
 ## Reglas
 - **Trío**: tres iguales en fila o columna se vuelven espuma y levantan lo de encima.
 - **Empujón en el aire**: un trío dentro de un grupo que flota le da más fuerza y sube la cadena.
@@ -26,5 +31,6 @@ node --test geiser/test/logic.test.mjs       # pruebas de las reglas
 - `js/worlds.js` mundos, poderes, rivales y etapas (solo datos)
 - `js/logic.js` reglas, sin gráficos
 - `js/bot.js` jugador automático (rivales y portada)
-- `js/art.js` criaturas y personajes · `js/scene.js` escena · `js/audio.js` música y efectos
+- `js/pixel.js` motor de píxeles: tramado, letra de mapa de bits, ventanas y fichas
+- `js/art.js` personajes y paisajes · `js/scene.js` las dos pantallas · `js/audio.js` música y efectos
 - `js/main.js` menús, partidas y controles
