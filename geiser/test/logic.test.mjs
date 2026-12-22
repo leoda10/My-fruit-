@@ -16,8 +16,11 @@ function board(cols, world = WORLDS.caperucita, opts = {}) {
 const run = (L, s) => { for (let t = 0; t < s && !L.over; t += 1 / 60) L.step(1 / 60); };
 const count = (L) => L.all().reduce((n, S) => n + L.size(S), 0) + L.loose.length;
 
-test('el pozo empieza sin tríos hechos', () => {
-  for (const [k, world] of Object.entries(WORLDS)) for (let s = 1; s < 30; s++) assert.equal(new Logic({ world, rng: seeded(s) }).lines({ ...board([]).ground, ...new Logic({ world, rng: seeded(s) }).ground }).length, 0, k);
+test('el pozo empieza vacío y enseguida llueven las primeras filas', () => {
+  for (const [k, world] of Object.entries(WORLDS)) for (const level of Object.values(LEVELS)) {
+    const L = new Logic({ world, level, rng: seeded(5) }), n = Math.round(world.W * level.first);
+    assert.equal(count(L), 0, k); run(L, 0.5 + n * 0.21 + 0.3); assert.ok(count(L) + L.stats.launched >= n, k); assert.equal(L.over, false);
+  }
 });
 
 test('un trío en columna levanta lo de encima y sale del pozo', () => {

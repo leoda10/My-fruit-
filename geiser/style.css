@@ -1,4 +1,4 @@
-:root{color-scheme:light;--sb:env(safe-area-inset-bottom,0px);--s:2px;--shell:#e8483c;--edge:#a82430;--light:#ff8068}
+:root{color-scheme:light;--sb:env(safe-area-inset-bottom,0px);--s:2px;--shell:#6c1a28;--edge:#380a16;--light:#a83c48}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{margin:0;overflow:hidden;background:var(--shell);font:16px/1 "Titan One",Impact,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}

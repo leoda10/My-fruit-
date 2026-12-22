@@ -39,14 +39,7 @@ export class Logic {
     this.events = [];
     this.acc = 0;
     this.sinceSpecial = 0;
-    for (let r = 0; r < level.rows; r++) {
-      for (let c = 0; c < this.W; c++) {
-        const b = this.block(c);
-        for (let k = 0; k < 12 && this.wouldMatch(c, r, b.kind); k++) b.kind = this.pick();
-        b.s = this.ground;
-        this.ground.cols[c].push(b);
-      }
-    }
+    this.first = Math.round(this.W * level.first);   // el pozo empieza vacío: estas caen seguidas
   }
 
   emit(type, data = {}) { this.events.push({ type, ...data }); }
@@ -291,7 +284,7 @@ export class Logic {
     this.spawnT -= dt * calm * (this.fast ? 4 : 1) * (this.rush > 0 ? 2.4 : 1);
     if (this.spawnT <= 0) {
       put(false);
-      this.spawnT += (0.7 + this.rng() * 0.6) / (this.world.rate * this.level_.rate * (1 + (this.level - 1) * this.level_.ramp));
+      if (this.first > 0) { this.first--; this.spawnT += 0.13 + this.rng() * 0.08; } else this.spawnT += (0.7 + this.rng() * 0.6) / (this.world.rate * this.level_.rate * (1 + (this.level - 1) * this.level_.ramp));
       if (this.spawnT < 0) this.spawnT = 0;
     }
     if (this.garbage > 0 && (this.garbageT -= dt) <= 0) { this.garbageT = 0.11; if (put(true)) this.garbage--; }
