@@ -1,5 +1,7 @@
 // Motor de píxeles: todo se pinta a la resolución de una portátil antigua (pantallas de 192 px de ancho)
 // y se amplía sin suavizar. Aquí están el tramado, la letra de mapa de bits, las ventanas y las fichas.
+import { ICONS } from './icons.js';
+
 export const TILE = 20;
 export const DARK = '#101828';
 
@@ -47,7 +49,7 @@ const over = (ch, base, dots) => { const c = [...GL[base]], m = Math.floor((c.le
 [['Á', 'A'], ['É', 'E'], ['Í', 'I'], ['Ó', 'O'], ['Ú', 'U']].forEach(([a, b]) => over(a, b, [[0, -2], [1, -3]]));
 over('ñ', 'n', [[-1, 1], [0, 0], [1, 1], [2, 0]]); over('Ñ', 'N', [[-1, -2], [0, -3], [1, -2], [2, -3]]);
 const flip = (c) => c.map((v) => { let r = 0; for (let y = 0; y < 7; y++) if (v & (1 << (y + 3))) r |= 1 << (9 - y); return r; });
-GL['¡'] = flip(GL['!']); GL['¿'] = flip(GL['?']).reverse(); GL['×'] = [0x22, 0x14, 0x08, 0x14, 0x22].map((v) => v << 3); GL['·'] = [8 << 3];
+GL['¡'] = flip(GL['!']); GL['¿'] = flip(GL['?']).reverse(); GL['×'] = [0x22, 0x14, 0x08, 0x14, 0x22].map((v) => v << 3); GL['·'] = [8 << 3]; GL['…'] = [0x40, 0, 0x40, 0, 0x40].map((v) => v << 3);
 GL['<'] = [0x08, 0x1c, 0x3e, 0x7f].map((v) => v << 3); GL['>'] = [...GL['<']].reverse();
 
 const glyph = (c) => GL[c] || GL['?'];
@@ -93,7 +95,7 @@ word.clear = () => words.clear();
 
 // ------------------------------------------------------------ ventanas, botones y barras
 const box = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x + 1, y, w - 2, h); g.fillRect(x, y + 1, w, h - 2); };
-export const SKIN = { blue: ['#58b8f0', '#1858b0', '#b8f0ff'], red: ['#ff8860', '#c02030', '#ffd8a8'], gold: ['#ffd848', '#d87808', '#fff8b8'], grey: ['#90a0b0', '#485868', '#c8d8e0'], sea: ['#184068', '#0c2040', '#78c8e8'], sand: ['#fff8d8', '#f0d8a0', '#ffffff'] };
+export const SKIN = { blue: ['#58b8f0', '#1858b0', '#b8f0ff'], red: ['#ff8860', '#c02030', '#ffd8a8'], gold: ['#ffd848', '#d87808', '#fff8b8'], grey: ['#90a0b0', '#485868', '#c8d8e0'], sea: ['#184068', '#0c2040', '#78c8e8'], sand: ['#fff8d8', '#f0d8a0', '#ffffff'], wood: ['#a86838', '#683818', '#e0a868'], green: ['#60d058', '#107838', '#d0ffa0'] };
 export function panel(g, x, y, w, h, skin = 'sea') {
   const [a, b, l] = SKIN[skin];
   box(g, x, y, w, h, DARK); box(g, x + 1, y + 1, w - 2, h - 2, l);
@@ -118,58 +120,57 @@ export function meter(g, x, y, w, h, k, cols = ['#38d8f0', '#1878d0'], n = 10) {
 // ------------------------------------------------------------ fichas de 20×20
 // Media ficha (8×16): la otra mitad es su espejo. c luz, a color, b sombra, w blanco, E/k ojo y boca.
 const HALF = {
-  coral: '........ ...cc... ..caa..c ..caa.ca .c.ca.ca .caaaaca .caaaaaa ..caaaaa ..caaaaa ..caEaaa ..cakaaa ..caaaak ..caaaaa ..baaaaa ...bbbbb ........',
-  estrella: '.......c ......ca ......ca .....caa cccccaaa caaaaaaa .caaaaaa ..caaEaa ..caakaa ..caaaak ..caaaaa .caaaaaa .caaaabb caaabb.. cabb.... bb......',
-  medusa: '........ .....ccc ...cccaa ..cwwaaa ..cwaaaa .ccaaaaa .caaaaaa .caaEaaa .caakaaa .caaaaak .baaaaaa .bbaabba ..ba.bba ..b...ba .bb...b. ......bb',
-  concha: '......cc ...cc.ca ..caabca .ccaabca ccbaabca cabaabca caabaaba caabaaba caaaaaaa bcaaEaaa .baakaaa ..baaaak ...baaaa ....bbaa ..ccbbbb ...bbbbb',
-  alga: '.ccc.... .caacc.. .baaaac. ..bbaaca ....bbca ....ccaa ...caaaa ..caaaaa .caaaaaa .caaEaaa .caakaaa .caaaaak .baaaaaa ..baaaaa ..bbaaaa ....bbbb',
-  erizo: '.......a ...a...a ...ba.aa .a..aaaa .baaaaaa ..aaalll ..aallll aaaallll .baalEll ..aalkll ..aalllk .baaalll .b.aaaaa ...ab.aa ...b...a .......b',
   foam: '........ ...ccc.. ..cwwac. .cwwaaac .cwaaaac .caaaaab ..caaabc ...cbbca ..cwac.c .cwwaac. .cwaaaac .caaaaab .baaaab. ..bbbb.. ........ ........',
   globo: '..a....a ..ba..ca ....ccaa .a.caaaa .baaaaaa ..caaaaa ..caaEaa acaaakaa .caaaaak ..cwwwww ..cwwwww .baawwww .a.bwwww ...bbaaa ..ab..ba ..b....b',
   pulpo: '........ ....cccc ..ccwaaa ..cwaaaa .caaaaaa .caaaaaa .caaEaaa .caakaaa .caaaaak ..caaaaa ..baaaaa .baababa ba.ba.ba ba.ba.ba .b..b..b ........',
 };
-const FISH = '................ ......ccc....... .....caaab...... ...cccccaa...cc. ..ccaaaaaaa.caa. .caaaaaaaaaacab. .caaEaaacaaaaab. caaakaacaaaaab.. caaaaaaacaaaab.. .kkaaaaaaaaaaab. .caaaaaaaaaacab. ..cwwwaaaaa.baa. ...wwwwwaa...bb. .....bbab....... ......bb........ ................';
-const MAPS = { pez: FISH.split(' ') };
+const MAPS = {};
 for (const [k, s] of Object.entries(HALF)) MAPS[k] = s.split(' ').map((r) => r + [...r].reverse().map((c) => (c === 'c' ? 'b' : c)).join(''));
 // ficha: [luz, fondo, sombra]; dibujo: [luz, color, sombra]
 export const COL = {
-  coral: [['#f86868', '#c82840', '#701030'], ['#ffd0a0', '#ff9048', '#c84818']], estrella: [['#f8b058', '#d06810', '#783008'], ['#fff8b0', '#ffe038', '#d09800']],
-  medusa: [['#e878c8', '#b02890', '#601060'], ['#ffe0f8', '#ffa0d8', '#d85098']], concha: [['#b0c8d8', '#7088a8', '#384868'], ['#ffffff', '#f8ecd8', '#b8a080']],
-  alga: [['#60c868', '#188040', '#084028'], ['#e0ff90', '#98e038', '#409820']], erizo: [['#8070e0', '#4830a8', '#201060'], ['#e0c8ff', '#a878f0', '#6840b8']],
-  pez: [['#58a0f0', '#1850b8', '#082868'], ['#c8f8ff', '#58d0f8', '#1890d0']], foam: [['#a8d8e0', '#5890a0', '#305868'], ['#ffffff', '#c8f0f8', '#80b8c8']],
+  rojo: [['#f86868', '#c82840', '#701030'], ['#ffd0a0', '#ff9048', '#c84818']], oro: [['#f8b058', '#d06810', '#783008'], ['#fff8b0', '#ffe038', '#d09800']],
+  rosa: [['#e878c8', '#b02890', '#601060'], ['#ffe0f8', '#ffa0d8', '#d85098']], blanco: [['#b0c8d8', '#7088a8', '#384868'], ['#ffffff', '#f8ecd8', '#b8a080']],
+  verde: [['#60c868', '#188040', '#084028'], ['#e0ff90', '#98e038', '#409820']], lila: [['#8070e0', '#4830a8', '#201060'], ['#e0c8ff', '#a878f0', '#6840b8']],
+  azul: [['#58a0f0', '#1850b8', '#082868'], ['#c8f8ff', '#58d0f8', '#1890d0']], foam: [['#a8d8e0', '#5890a0', '#305868'], ['#ffffff', '#c8f0f8', '#80b8c8']],
   globo: [['#ffe078', '#e0a018', '#885008'], ['#ffd098', '#ff7828', '#b83808']], pulpo: [['#a0a8b8', '#505870', '#282c40'], ['#ffb0c0', '#f04078', '#a01850']],
 };
-const tiles = new Map();
+const tiles = new Map(), INK = { w: '#ffffff', k: DARK, y: '#ffd838', g: '#38b048', n: '#a06030', s: '#ffd8b0', p: '#ff98b8', i: '#a8e8f8', E: DARK, l: null };
+let book = 'caperucita';
+/** Libro del que salen los dibujos de las fichas. */
+export const skin = (k) => { if (k) book = k; };
+/** Dibujo suelto de 18×18 con contorno. */
+function sprite(kind, line) {
+  const [, [cl, ca, cb]] = COL[kind], pal = { ...INK, a: ca, b: cb, c: cl, l: cl }, ic = ICONS[book + kind], map = MAPS[kind];
+  return bake(18, 18, (g) => {
+    g.translate(1, 1);
+    if (map) { map.forEach((r, y) => [...r].forEach((v, x) => { if (pal[v]) { g.fillStyle = pal[v]; g.fillRect(x, y, 1, 1); } })); return; }
+    g.beginPath(); g.rect(0, 0, 16, 16); g.clip();
+    for (const { col, lw, d } of ic.art) { let p; if (d[0] === 'o') { const [x, y, r] = d.slice(1).split(' ').map(Number); p = new Path2D(); p.arc(x, y, r, 0, 7); } else p = new Path2D(d); g.fillStyle = g.strokeStyle = pal[col]; g.lineWidth = lw; if (lw) g.stroke(p); else g.fill(p); }
+  }, line);
+}
+function face(g, kind, mood, ox, oy) {
+  const f = ICONS[book + kind]?.face; if (!f) return;
+  const [cx, y, d] = f, x1 = ox + cx - d - 1, x2 = ox + cx + d, top = oy + y, px = (x, y1, w = 1, h = 1, c = DARK) => { g.fillStyle = c; g.fillRect(x, y1, w, h); };
+  if (mood === 1) { px(x1, top + 1); px(x2, top + 1); } else if (mood === 3) for (const x of [x1, x2]) { px(x, top); px(x - 1, top + 1); px(x + 1, top + 1); } else for (const x of [x1, x2]) { px(x, top, 1, 2); if (mood === 2) px(x, top - 1, 1, 1, '#ffffff'); }
+  if (d > 1) { px(ox + cx - 1, top + 2, 2, 1); if (mood === 3) px(ox + cx - 1, top + 3, 2, 1, '#e04060'); }
+}
 /** mood: 0 normal, 1 parpadeo, 2 apuro, 3 alegría */
 export function tile(kind, mood = 0) {
-  const key = kind + mood;
+  const key = book + kind + mood;
   if (!tiles.has(key)) {
-    const [c, g] = canvas(TILE, TILE), [[tl, tm, td], [cl, ca, cb]] = COL[kind], N = TILE;
+    const [c, g] = canvas(TILE, TILE), [[tl, tm, td]] = COL[kind], N = TILE;
     box(g, 0, 0, N, N, DARK); box(g, 1, 1, N - 2, N - 2, td); g.fillStyle = tl; g.fillRect(1, 1, N - 3, 1); g.fillRect(1, 1, 1, N - 3);
     dither(g, 2, 2, N - 4, N - 4, [mix(tm, tl, 0.35), tm, mix(tm, td, 0.35)], 4);
-    const map = MAPS[kind], at = (x, y) => map[y]?.[x] ?? '.';
-    for (let y = -1; y <= 16; y++) for (let x = -1; x <= 16; x++) {
-      const v = at(x, y); let col = { a: ca, b: cb, c: cl, l: cl, w: '#ffffff', E: DARK, k: DARK }[v];
-      if (v === '.' && [at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1)].some((q) => q !== '.')) col = td;
-      const eye = v === 'k' && at(x, y - 1) === 'E';
-      if (mood === 1 && v === 'E') col = kind === 'erizo' ? cl : ca;
-      if (mood === 3 && eye) col = kind === 'erizo' ? cl : ca;
-      if (mood === 3 && v === 'E') { g.fillStyle = DARK; g.fillRect(x + 1, y + 3, 1, 1); g.fillRect(x + 3, y + 3, 1, 1); }
-      if (col && x >= -1 && y >= -1) { g.fillStyle = col; g.fillRect(x + 2, y + 2, 1, 1); }
-    }
+    g.drawImage(sprite(kind, td), 1, 1); face(g, kind, mood, 2, 2);
     if (mood === 2) { g.fillStyle = '#ffffff'; g.fillRect(16, 3, 1, 3); g.fillStyle = '#70d0ff'; g.fillRect(15, 5, 3, 2); }
     tiles.set(key, c);
   }
   return tiles.get(key);
 }
-/** Criatura suelta, sin ficha (para saltar fuera del agua). */
-export function loose(kind) {
-  const key = kind + 'L';
-  if (!tiles.has(key)) {
-    const [c, g] = canvas(18, 18), [, [cl, ca, cb]] = COL[kind], map = MAPS[kind], at = (x, y) => map[y]?.[x] ?? '.';
-    for (let y = -1; y <= 16; y++) for (let x = -1; x <= 16; x++) { const v = at(x, y); let col = { a: ca, b: cb, c: cl, l: cl, w: '#ffffff', E: DARK, k: DARK }[v]; if (v === '.' && [at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1)].some((q) => q !== '.')) col = DARK; if (col) { g.fillStyle = col; g.fillRect(x + 1, y + 1, 1, 1); } }
-    tiles.set(key, c);
-  }
+/** El mismo dibujo sin ficha (para saltar fuera del agua y para las tapas). */
+export function loose(kind, of = book) {
+  const key = of + kind + 'L';
+  if (!tiles.has(key)) { const was = book; book = of; const c = sprite(kind, DARK); face(c.getContext('2d'), kind, 0, 1, 1); book = was; tiles.set(key, c); }
   return tiles.get(key);
 }
 /** Ficha en miniatura para el pozo del rival. */

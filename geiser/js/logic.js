@@ -3,16 +3,20 @@
 // Todo lo apilado vive en "estructuras": el fondo (ground) y los grupos que flotan (rafts).
 // Una estructura tiene, por columna, una lista de bloques seguidos que empieza en la fila off[c].
 // La altura real de un bloque es S.y + S.off[c] + índice. Fila 0 = fondo del pozo.
-import { KINDS, ROWS, POWER_TIME } from './worlds.js';
+import { KINDS, ROWS, POWER_TIME, LEVELS } from './worlds.js';
 
 const STEP = 1 / 60;
 const CARRY = 0.7;        // margen tras aterrizar para que siga la cadena
 const FOAM_TIME = 1.6;    // la espuma tarda esto en volver a ser criatura
-const START_ROWS = 4;
+const WARN = 1.7;         // aviso antes de cada trampa
+export const TRICKS = ['soplido', 'canon', 'baraja', 'tinta', 'hielo', 'prisa', 'ciclon', 'mordisco'];
 
 export class Logic {
-  constructor({ world, free = true, power = 'calma', specials = true, rng = Math.random }) {
-    Object.assign(this, { world, free, power, specials, rng });
+  constructor({ world, free = true, power = 'calma', specials = true, level = LEVELS.facil, trick = null, rng = Math.random }) {
+    Object.assign(this, { world, free, power, specials, level_: level, rng });
+    this.grace = world.grace * level.grace;
+    this.trickKind = trick; this.trickT = level.every * 0.8; this.nextTrick = null;
+    this.ink = 0; this.rush = 0;
     this.W = world.W;
     this.H = ROWS;
     this.t = 0;
@@ -35,7 +39,7 @@ export class Logic {
     this.events = [];
     this.acc = 0;
     this.sinceSpecial = 0;
-    for (let r = 0; r < START_ROWS; r++) {
+    for (let r = 0; r < level.rows; r++) {
       for (let c = 0; c < this.W; c++) {
         const b = this.block(c);
         for (let k = 0; k < 12 && this.wouldMatch(c, r, b.kind); k++) b.kind = this.pick();
@@ -47,7 +51,7 @@ export class Logic {
 
   emit(type, data = {}) { this.events.push({ type, ...data }); }
   drain() { const e = this.events; this.events = []; return e; }
-  get level() { return 1 + Math.floor(this.stats.launched / 45); }
+  get level() { return 1 + Math.floor(this.stats.launched / 40 + this.t / 60); }
   get tide() { return this.world.tide ? Math.sin((this.t / this.world.tide) * Math.PI * 2) : 0; } // 1 ligera, -1 pesada
 
   struct() { return { y: 0, v: 0, boosts: 0, sent: 0, off: Array(this.W).fill(0), cols: Array.from({ length: this.W }, () => []) }; }
@@ -60,10 +64,10 @@ export class Logic {
   }
 
   // dx, dy: desfase solo visual, que se va a cero (la lógica ya está en su sitio)
-  block(c, kind = this.pick()) { return { id: this.nextId++, c, kind, foam: 0, y: 0, dx: 0, dy: 0, carry: 0, carryT: 0, s: null }; }
+  block(c, kind = this.pick()) { return { id: this.nextId++, c, kind, foam: 0, y: 0, dx: 0, dy: 0, ice: 0, carry: 0, carryT: 0, s: null }; }
 
   wouldMatch(c, r, kind) {
-    const is = (cc, rr) => { const b = this.ground.cols[cc]?.[rr]; return b && !b.foam && b.kind === kind; };
+    const is = (cc, rr) => { const b = this.ground.cols[cc]?.[rr]; return b && !b.foam && !b.ice && b.kind === kind; };
     return (is(c - 1, r) && is(c - 2, r)) || (is(c, r - 1) && is(c, r - 2)) || (is(c + 1, r) && is(c + 2, r)) || (is(c - 1, r) && is(c + 1, r));
   }
 
@@ -74,7 +78,7 @@ export class Logic {
 
   // ------------------------------------------------------------ tríos y chorros
   lines(S) {
-    const out = [], ok = (b) => b && !b.foam && !b.special;
+    const out = [], ok = (b) => b && !b.foam && !b.special && !b.ice;
     for (let c = 0; c < this.W; c++) {
       const col = S.cols[c];
       for (let i = 0; i < col.length; i++) {
@@ -160,6 +164,7 @@ export class Logic {
     if (this.over) return null;
     const b = this.find(x, y);
     if (!b) return null;
+    if (b.ice) { this.emit('stuck', { b }); return null; }
     if (b.special) { this.useSpecial(b); return null; }
     this.held = b;
     this.emit('grab', { b });
@@ -176,7 +181,7 @@ export class Logic {
       const col = S.cols[b.c], i = col.indexOf(b);
       const ti = Math.max(0, Math.min(col.length - 1, Math.floor(y - S.y - S.off[b.c])));
       const tc = this.free ? Math.max(0, Math.min(this.W - 1, Math.floor(x))) : b.c;
-      if (ti !== i) this.swap(S, b.c, i, b.c, i + Math.sign(ti - i));
+      if (ti !== i) { if (col[i + Math.sign(ti - i)].ice) return; this.swap(S, b.c, i, b.c, i + Math.sign(ti - i)); }
       else if (tc !== b.c) { if (!this.side(S, b, i, Math.sign(tc - b.c))) return; }
       else return;
       this.emit('swap', { b });
@@ -194,6 +199,7 @@ export class Logic {
 
   side(S, b, i, d) {
     const c = b.c + d, j = S.off[b.c] + i - S.off[c];
+    if (S.cols[c][j]?.ice) return false;
     if (S.cols[c][j]) { this.swap(S, b.c, i, c, j); return true; }
     if (!S.ground || j < S.cols[c].length || S.cols[c].length >= this.H) return false;
     // la columna de al lado es más baja: el bloque se deja caer encima
@@ -253,7 +259,10 @@ export class Logic {
     this.t += dt;
     if (this.active && (this.active.left -= dt) <= 0) { this.active = null; this.emit('powerEnd'); }
     const ease = Math.exp(-dt * 24);
-    for (const S of this.all()) for (const col of S.cols) for (const b of col) { b.dx *= ease; b.dy *= ease; }
+    for (const S of this.all()) for (const col of S.cols) for (const b of col) { b.dx *= ease; b.dy *= ease; if (b.ice > 0) b.ice = Math.max(0, b.ice - dt); }
+    if (this.ink > 0) this.ink -= dt;
+    if (this.rush > 0) this.rush -= dt;
+    if (this.trickKind) this.plot(dt);
     this.spawn(dt);
     this.moveRafts(dt);
     this.moveLoose(dt);
@@ -279,17 +288,17 @@ export class Logic {
       this.loose.push(b);
       return true;
     };
-    this.spawnT -= dt * calm * (this.fast ? 4 : 1);
+    this.spawnT -= dt * calm * (this.fast ? 4 : 1) * (this.rush > 0 ? 2.4 : 1);
     if (this.spawnT <= 0) {
       put(false);
-      this.spawnT += (0.7 + this.rng() * 0.6) / (this.world.rate * (1 + (this.level - 1) * 0.09));
+      this.spawnT += (0.7 + this.rng() * 0.6) / (this.world.rate * this.level_.rate * (1 + (this.level - 1) * this.level_.ramp));
       if (this.spawnT < 0) this.spawnT = 0;
     }
     if (this.garbage > 0 && (this.garbageT -= dt) <= 0) { this.garbageT = 0.11; if (put(true)) this.garbage--; }
   }
 
   moveLoose(dt) {
-    const speed = this.world.fall * (this.active?.type === 'calma' ? 0.45 : 1) * (this.fast ? 2.6 : 1);
+    const speed = this.world.fall * (this.active?.type === 'calma' ? 0.45 : 1) * (this.fast ? 2.6 : 1) * (this.rush > 0 ? 1.8 : 1) * (1 + (this.level_.rate - 1) * 0.5);
     this.loose.sort((a, b) => a.y - b.y);
     const dirty = new Set();
     this.loose = this.loose.filter((b) => {
@@ -422,11 +431,45 @@ export class Logic {
     for (let c = 0; c < this.W; c++) {
       if (this.ground.cols[c].length < this.H) { this.full[c] = 0; continue; }
       this.full[c] += dt * (this.active?.type === 'calma' ? 0.5 : 1);
-      if (this.full[c] >= this.world.grace) { this.over = true; this.release(); this.emit('over', { col: c }); return; }
+      if (this.full[c] >= this.grace) { this.over = true; this.release(); this.emit('over', { col: c }); return; }
     }
   }
 
   /** 0 = tranquilo, 1 = a punto de perder. */
-  get alarm() { return Math.max(...this.full) / this.world.grace; }
+  get alarm() { return Math.max(...this.full) / this.grace; }
+  /** 0 = pozo vacío, 1 = lleno. Mezcla la columna más alta con la media; manda sobre la música. */
+  get pressure() {
+    const h = this.ground.cols.map((l) => l.length / this.H), top = Math.max(...h), avg = h.reduce((a, b) => a + b, 0) / this.W;
+    return Math.max(this.alarm > 0 ? 0.85 + this.alarm * 0.15 : 0, Math.min(0.9, Math.max(0, (top * 0.5 + avg * 0.5 - 0.3) / 0.6)));
+  }
+  // ------------------------------------------------------------ trampas del villano
+  plot(dt) {
+    const was = this.trickT; this.trickT -= dt;
+    if (was > WARN && this.trickT <= WARN) { this.nextTrick = this.trickKind === 'todas' ? TRICKS[Math.floor(this.rng() * TRICKS.length)] : this.trickKind; this.emit('warn', { trick: this.nextTrick }); }
+    if (this.trickT <= 0) { this.trickT = this.level_.every * (0.85 + this.rng() * 0.3); this.trick(this.nextTrick); }
+  }
+
+  trick(kind) {
+    const G = this.ground, rnd = (n) => Math.floor(this.rng() * n), W = this.W;
+    this.release();
+    const some = (n) => { const l = G.cols.flat().filter((b) => !b.foam && !b.special && !b.ice), out = []; while (out.length < n && l.length) out.push(l.splice(rnd(l.length), 1)[0]); return out; };
+    let hit = [];
+    if (kind === 'soplido') { // las tres de arriba de cada columna cambian de sitio
+      const at = []; G.cols.forEach((l, c) => { for (let i = Math.max(0, l.length - 3); i < l.length; i++) at.push([c, i]); });
+      for (let i = at.length - 1; i > 0; i--) { const j = rnd(i + 1); if (i !== j) this.swap(G, ...at[i], ...at[j]); }
+      hit = at.map(([c, i]) => G.cols[c][i]);
+    } else if (kind === 'baraja') { // tres columnas se dan la vuelta
+      const cs = [...Array(W).keys()].sort(() => this.rng() - 0.5).slice(0, 3);
+      for (const c of cs) { const l = G.cols[c], n = l.length - 1; l.forEach((b, i) => { b.dy += i - (n - i); }); l.reverse(); hit.push(...l); }
+    } else if (kind === 'ciclon') { // todas las columnas dan un paso a la derecha
+      G.cols.unshift(G.cols.pop()); G.cols.forEach((l, c) => l.forEach((b) => { b.dx += b.c - c; b.c = c; })); this.full.unshift(this.full.pop()); hit = G.cols.flat();
+    } else if (kind === 'canon') this.receive(W + 2);
+    else if (kind === 'tinta') this.ink = 6.5;
+    else if (kind === 'prisa') this.rush = 6;
+    else if (kind === 'hielo') { hit = some(W); for (const b of hit) b.ice = 8; } else if (kind === 'mordisco') { hit = some(W); for (const b of hit) b.foam = FOAM_TIME + 0.9; }
+    this.emit('trick', { trick: kind, cells: hit });
+    this.check(G);
+  }
+
   receive(n) { this.garbage = Math.min(40, this.garbage + n); }
 }

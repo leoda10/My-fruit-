@@ -23,9 +23,9 @@ export class Bot {
       for (let c = 0; c < L.W; c++) {
         const col = S.cols[c];
         for (let i = 0; i < col.length; i++) {
-          if (col[i].foam || col[i].special) continue;
+          if (col[i].foam || col[i].special || col[i].ice) continue;
           for (let j = Math.max(0, i - 4); j <= Math.min(col.length - 1, i + 4); j++) {
-            if (i === j) continue;
+            if (i === j || col.slice(Math.min(i, j), Math.max(i, j) + 1).some((x) => x.ice)) continue;
             const [b] = col.splice(i, 1);
             col.splice(j, 0, b);
             const lines = L.lines(S);
