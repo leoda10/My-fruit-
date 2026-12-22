@@ -10,7 +10,7 @@ a partir de las láminas de sus primeras ediciones (Tenniel, Denslow, Doré, Neu
 ## Estilo
 Imita las limitaciones de una portátil de dos pantallas de los 2000: 192 px de ancho por pantalla, 5 bits por canal,
 bordes sin suavizar, degradados tramados y todos los píxeles del mismo tamaño al ampliar. En vertical las pantallas se apilan;
-en horizontal se abren como un libro. No hay imágenes: todo se dibuja con código.
+en horizontal se abren como un libro. El pozo, los menús y el librero se dibujan con código. Los cuentos van pasando, uno a uno, al teatro de cine: ya está Caperucita.
 
 ## Reglas
 - **Trío**: tres iguales en fila o columna se vuelven espuma y levantan lo de encima.
@@ -46,8 +46,26 @@ En la biblioteca suena la *Danza del hada de azúcar* de Chaikovski; en el rato 
 
 El pozo empieza vacío y las primeras fichas llegan deprisa. Todos los libros y capítulos están abiertos desde el principio.
 
-## Teatrillo
-La otra pantalla es un libro desplegable en 3D con los personajes del cuento (`js/teatro.js`). Si la partida va bien se les van uniendo amigos
+## Teatro de cine
+En Caperucita, la pantalla del cuento es una escena de cine en tiempo real (`js/cineteatro.js`). Los siete personajes están modelados, vestidos, pintados,
+con esqueleto y animados en Blender, y el juego los mueve con su propio motor WebGL 2 (`js/cine.js`): piel con luz por debajo, pelaje de verdad, tela y cuero con trama,
+sombras, y ropa, trenzas, orejas y colas con inercia. Pestañean, se miran entre ellos y siguen con la vista los grupos que salen disparados.
+El bosque se rinde en Blender (Cycles) desde la misma cámara en tres versiones: en calma, en el final feliz y de noche. El juego pasa de una a otra según vaya la partida.
+Si el aparato va justo, baja solo la resolución y las capas de pelo. Sin WebGL 2, sale el teatrillo de papel.
+
+| Archivo | Qué hace |
+|---|---|
+| `blender/taller.py` | modelar con volúmenes, materiales, huesos y ojos |
+| `blender/caperucita.py` | los siete personajes |
+| `blender/anima.py` | los gestos: poses clave, ciclos de andar y brazos y piernas que llegan a su sitio |
+| `blender/bosque.py CARPETA` | el decorado (`cine/caperucita-*.webp` y `cine/caperucita.json`) |
+| `blender/exporta.py CARPETA nombre…` | lleva un personaje al juego (`cine/nombre.bin`) |
+| `blender/mira.py`, `blender/tira.py` | una foto o una tira de cuadros para revisar |
+
+Hace falta Blender 5 como módulo de Python (`pip install bpy numpy scipy pillow scikit-image`).
+
+## Teatrillo de papel
+Los otros siete cuentos siguen en el teatrillo. La otra pantalla es un libro desplegable en 3D con los personajes del cuento (`js/teatro.js`). Si la partida va bien se les van uniendo amigos
 y sale el sol; si el pozo se llena, se hace de noche, se asustan y el villano crece. Cada capítulo tiene final bueno y final malo, contado
 en una cinta de texto (`js/cuentos.js`): en Caperucita llegan los animales del bosque y la abuela sale a abrazarla.
 

@@ -9,6 +9,7 @@ import { ACTOS } from './muneco.js';
 import { DECOR, CAJA } from './decorado.js';
 import { CUENTOS, amigos } from './cuentos.js';
 import { WORLDS, BOOKS, KINDS } from './worlds.js';
+import { CineTeatro, hayCine } from './cineteatro.js';
 
 const D = 300, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), soft = (k) => k * k * (3 - 2 * k), near = (a, b, dt, v) => a + (b - a) * (1 - Math.exp(-dt * v));
@@ -83,11 +84,12 @@ export class Teatro {
   menudo(add) { for (const [k, v] of Object.entries(MOTA)) add('m' + k, () => punto(v)); add('piel', () => piel('#7c3828', '#481c18')); add('mesa', mesa); }
   hornea(ms) { const c = this.cola; if (!c) return; const t = performance.now(); do c.shift()(); while (c.length && performance.now() - t < ms); if (!c.length) this.cola = null; }
   /** Pone un cuento en escena. */
-  set(id) { if (this.id === id) return; this.id = id; this.prepara(id); this.p = {}; this.E = {}; this.luz = 0; this.fiesta = []; this.chorro = []; this.hechos = 0; this.nuevo = 0; }
+  set(id) { if (this.id === id) return; this.id = id; this.cine = hayCine(id) ? new CineTeatro(id) : null; if (!this.cine) this.prepara(id); this.p = {}; this.E = {}; this.luz = 0; this.fiesta = []; this.chorro = []; this.hechos = 0; this.nuevo = 0; }
 
   // ---- lo que pasa
   /** o: { ch: 0-2 o null, k: avance, peligro, fin: 'gana' | 'pierde' | null, duelo, menu, humor, villano } */
   update(dt, o) {
+    if (this.cine) { this.rayo = Math.max(0, this.rayo - dt * 4); if (this.cine.luz < -0.7 && !still && Math.random() < dt * 0.3) this.rayo = 1; this.cine.update(dt, { ...o, rayo: this.rayo }); if (!this.cine.mal) return; this.cine = null; this.prepara(this.id); }   // sin cine, sale el teatro de papel
     this.t += dt; this.o = o; this.hornea(this.L.sheets.get(this.id)?.at.p1 ? 5 : 14); const T = CUENTOS[this.id], win = o.fin === 'gana', lose = o.fin === 'pierde', danger = lose ? 1 : win ? 0 : o.peligro || 0, k = win ? 1 : o.k || 0; this.nuevo = Math.max(0, this.nuevo - dt);
     const mal = clamp((danger - 0.3) / 0.36), luz = lose ? -1 : mal > 0 ? -mal : win ? 1 : k * 0.75; this.luz = near(this.luz, luz, dt, luz < this.luz ? 2.2 : 1.4); this.mal = mal;
     if (!T) { this.surge(dt); BOOKS.forEach((b, i) => { this.pop('h' + b, 1, dt, 0.25 + i * 0.09); const k = (i - 3.5) / 3.5, s = this.actor('h' + b, CUENTOS[b].heroe, k * 82, -26 + Math.abs(k) * 44 - (i % 2) * 12, 52, i < 4 ? 1 : -1); this.actua(s, dt, Math.random() < 0.3 ? 'alegre' : 'calma'); }); return; }
@@ -126,12 +128,13 @@ export class Teatro {
   }
   /** Lo que pasa en el pozo se nota en escena. */
   suceso(q, n = 0) {
+    if (this.cine) return this.cine.suceso(q, n);
     const { heroe: H, villano: V } = this.E, t = this.t; if (!H) return; if (q === 'lanza' && n >= 5 && t - (this.ultimo || -9) > 2.6) { H.una = n >= 14 ? 'alegre' : 'senala'; this.ultimo = t; } else if (q === 'magia') for (const A of Object.values(this.E)) { if (A !== V && A.dentro) A.una = 'alegre'; } else if (q === 'aviso' && V) V.una = 'rie'; else if (q === 'trampa' && V) { V.una = 'ataca'; if (H.acto !== 'susto') H.una = 'susto'; }
   }
   /** Una pieza que se levanta o se dobla, con rebote. */
   pop(k, on, dt, wait = 0) { const q = (this.p[k] ??= { k: 0, v: 0, w: wait }); if (on && q.w > 0) { q.w -= dt; return; } const to = on ? 1 : 0; q.v += ((to - q.k) * 120 - q.v * 11) * dt; q.k += q.v * dt; if (still) q.k = to; if (!on) q.k = Math.max(0, q.k); if (Math.abs(q.k - to) < 0.002 && Math.abs(q.v) < 0.02) q.k = to; }
   /** Los dibujos lanzados suben desde el pozo y vuelven a la página. */
-  lanza(kinds) { for (const c of kinds) if (this.chorro.length < 34) this.chorro.push({ c, x: Math.random() * 130 - 65, y: 16, z: 58, vx: Math.random() * 40 - 20, vz: -34 - Math.random() * 34, vy: -(112 + Math.random() * 60), a: Math.random() * 6 }); }
+  lanza(kinds) { if (this.cine) return this.cine.lanza(kinds); for (const c of kinds) if (this.chorro.length < 34) this.chorro.push({ c, x: Math.random() * 130 - 65, y: 16, z: 58, vx: Math.random() * 40 - 20, vz: -34 - Math.random() * 34, vy: -(112 + Math.random() * 60), a: Math.random() * 6 }); }
   surge(dt) { if (this.chorro.length < 26 && Math.random() < dt * 9) this.chorro.push({ x: (Math.random() - 0.5) * 12, y: -4, z: -50, vx: (Math.random() - 0.5) * 74, vz: Math.random() * 6, vy: -(96 + Math.random() * 62), b: Math.floor(Math.random() * 8), a: Math.random() * 6 }); this.vuela(dt); }
   vuela(dt) { this.chorro = this.chorro.filter((q) => { q.vy += 92 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; if (q.y < 4 || q.vy < 0) return true; if (q.c) for (let i = 0; i < 4; i++) this.chispas.push({ x: q.x, y: 0, z: q.z, vx: Math.random() * 50 - 25, vy: -Math.random() * 50 - 10, t: 0.6 }); return false; }); this.chispas = this.chispas.filter((q) => { q.vy += 90 * dt; q.x += q.vx * dt; q.y += q.vy * dt; return (q.t -= dt) > 0; }); }
 
@@ -153,6 +156,7 @@ export class Teatro {
 
   /** Dibuja en g (coordenadas de consola, W×H). f: píxeles de 3D por píxel de consola. */
   draw(g, W, H, f) {
+    if (this.cine) { this.cine.draw(g, W, H); return; }
     const L = this.L, S = (this.S = L.sheets.get(this.id)), Q = this.o?.duelo ? DUELO : SITIO; if (!S) return; if (!L.ok) { this.plano(g, W, H); return; }
     L.resize(Math.round(W * f), Math.round(H * f)); const aleja = Math.max(1, 140 / H), W0 = W, H0 = H; W *= aleja; H *= aleja; const t = this.t, o = this.o || {}, T = CUENTOS[this.id], tall = clamp((H - 150) / 100); this.zoom = 1 + tall * 0.24; const ty = -(H / 2 - 33 - tall * 14) - (o.baja || 0), sx = (o.duelo ? 27 : 0), cam = still ? 0 : Math.sin(t * 0.42) * 26, p = (k) => this.p[k]?.k || 0; L.look([sx + cam, ty - 66 - tall * 44 + (still ? 0 : Math.sin(t * 0.31) * 7), D], [sx, ty, 0], W, H, D);
     const m = this.luz, flash = this.rayo > 0.5 ? 0.9 : 0; L.clear(0.05, 0.05, 0.1); this.sombra = [];

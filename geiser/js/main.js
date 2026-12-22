@@ -1,6 +1,7 @@
 // Arranque, menús, partidas y controles de Géiser. Los menús se dibujan dentro de las pantallas.
 import { Logic } from './logic.js';
 import { Bot } from './bot.js';
+import { precarga } from './cineteatro.js';
 import { Scene, TW, TOP } from './scene.js';
 import { text, para, word, panel, button, tile, wrap, DARK } from './pixel.js';
 import { paper, stars, retrato } from './art.js';
@@ -202,7 +203,7 @@ function title() {
 
 // Biblioteca: se abren las puertas y los ocho libros flotan en corro. Flechas o arrastrar para girarlo; el de delante se abre.
 function goLibrary() { if (shelf.door < 0.5) fx('door'); idleAt(save.book); if (!shelf.sal) shelf.pon(save.book); play('biblioteca'); open(library); }
-shelf.elegido = (id) => { if (save.book !== id) { save.book = id; store(); } preload(id); const W = WORLDS[id]; say(`${W.name}, de ${W.by}`); };
+shelf.elegido = (id) => { if (save.book !== id) { save.book = id; store(); } preload(id); precarga(id); const W = WORLDS[id]; say(`${W.name}, de ${W.by}`); };
 function gira(d) { if (shelf.sal < 1) return; shelf.mueve(d); fx('pull'); }
 function openBook() { shelf.open(goBook, () => { save.book = shelf.sel; store(); fx('open'); }); }
 /** Flecha dorada a un lado del corro. */
@@ -278,7 +279,7 @@ function result() {
 }
 
 idleAt(save.book); scene.layout(L.world); open(title); fade = 0;
-requestAnimationFrame(frame);
+requestAnimationFrame(frame); setTimeout(() => precarga(save.book), 1200);   // el cuento por donde se iba, para que esté listo al abrirlo
 if (location.hash === '#prueba') window.geiser = { get L() { return L; }, get foe() { return foe; }, get state() { return state; }, get page() { return page; }, get narra() { return narra; }, scene, start, stage, save, Bot, status, shelf, open: { title: () => open(title), library: goLibrary, book: goBook, how: () => open(how), options: () => open(() => options()) }, skip() { readyT = 0; } };
 // el rótulo usa una letra de la web: se vuelve a hornear cuando llega
 document.fonts?.load('40px "Titan One"').then(() => { word.clear(); }).catch(() => {});
