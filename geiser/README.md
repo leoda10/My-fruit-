@@ -10,7 +10,7 @@ a partir de las láminas de sus primeras ediciones (Tenniel, Denslow, Doré, Neu
 ## Estilo
 Imita las limitaciones de una portátil de dos pantallas de los 2000: 192 px de ancho por pantalla, 5 bits por canal,
 bordes sin suavizar, degradados tramados y todos los píxeles del mismo tamaño al ampliar. En vertical las pantallas se apilan;
-en horizontal se abren como un libro. El pozo, los menús y el librero se dibujan con código. Los cuentos van pasando, uno a uno, al teatro de cine: ya está Caperucita.
+en horizontal se abren como un libro. El pozo, los menús y el librero se dibujan con código. En el libro de Caperucita, ella misma te mira jugar.
 
 ## Reglas
 - **Trío**: tres iguales en fila o columna se vuelven espuma y levantan lo de encima.
@@ -46,28 +46,30 @@ En la biblioteca suena la *Danza del hada de azúcar* de Chaikovski; en el rato 
 
 El pozo empieza vacío y las primeras fichas llegan deprisa. Todos los libros y capítulos están abiertos desde el principio.
 
-## Teatro de cine
-En Caperucita, la pantalla del cuento es una escena de cine en tiempo real (`js/cineteatro.js`). Los siete personajes están modelados, vestidos, pintados,
-con esqueleto y animados en Blender, y el juego los mueve con su propio motor WebGL 2 (`js/cine.js`): piel con luz por debajo, pelaje de verdad, tela y cuero con trama,
-sombras, y ropa, trenzas, orejas y colas con inercia. Pestañean, se miran entre ellos y siguen con la vista los grupos que salen disparados.
-El bosque se rinde en Blender (Cycles) desde la misma cámara en tres versiones: en calma, en el final feliz y de noche. El juego pasa de una a otra según vaya la partida.
-Si el aparato va justo, baja solo la resolución y las capas de pelo. Sin WebGL 2, sale el teatrillo de papel.
+## Caperucita te mira jugar
+En su libro ya no hay teatro: está ella sola, de adolescente, en 3D con acabado de anime y sobre fondo blanco, mirando la partida (`js/compania.js`).
 
-| Archivo | Qué hace |
+- **Sigue el juego con los ojos.** Mira la ficha que llevas, lo que acaba de encenderse o la columna más alta, y de vez en cuando te mira a ti.
+- **Ánimo.** El miedo sube y baja poco a poco con lo lleno que está el pozo (`Logic.pressure`) y cambia su cara y su postura: tranquila, se retuerce las manos, se muerde las uñas, manos a las mejillas. El gozo sube con cada jugada.
+- **Reacciones.** Saltan con lo que pasa y crecen con el tamaño de la jugada: asiente, cierra el puño, aplaude, se ríe o salta con los brazos en alto. También se asusta con las trampas, señala, grita, se tapa los ojos y espía, se esconde en la capucha, suspira de alivio, celebra si ganas y llora y luego te anima si pierdes.
+- **Signos de manga.** Ojos de risa, gota de sudor, rubor a rayas, sombra azul en la frente, lágrimas, estrellas y rayas de susto.
+
+`js/cine.js` es el motor (WebGL 2): 38 formas de la cara, esqueleto con muelles para el pelo y la capa, dos tonos planos, contorno de tinta y ojos pintados. Si el aparato no puede con ella, sale el teatrillo de papel.
+
+| Archivo | Para qué |
 |---|---|
-| `blender/taller.py` | modelar con volúmenes, materiales, huesos y ojos |
-| `blender/caperucita.py` | los siete personajes |
-| `blender/anima.py` | los gestos: poses clave, ciclos de andar y brazos y piernas que llegan a su sitio |
-| `blender/bosque.py CARPETA` | el decorado (`cine/caperucita-*.webp` y `cine/caperucita.json`) |
-| `blender/exporta.py CARPETA nombre…` | lleva un personaje al juego (`cine/nombre.bin`) |
-| `blender/mira.py`, `blender/tira.py` | una foto o una tira de cuadros para revisar |
+| `blender/taller.py` | modelar con volúmenes, materiales y huesos |
+| `blender/joven.py` | ella: cara y sus formas, pelo a mechones, manos, ropa |
+| `blender/actuacion.py` | sus 24 gestos: cuerpo, manos y cara |
+| `blender/anima.py` | pasa las poses a huesos: brazos y manos que llegan a su sitio, también a la cara |
+| `blender/exporta.py CARPETA` | la lleva al juego (`cine/joven.bin`) |
 
 Hace falta Blender 5 como módulo de Python (`pip install bpy numpy scipy pillow scikit-image`).
 
 ## Teatrillo de papel
 Los otros siete cuentos siguen en el teatrillo. La otra pantalla es un libro desplegable en 3D con los personajes del cuento (`js/teatro.js`). Si la partida va bien se les van uniendo amigos
 y sale el sol; si el pozo se llena, se hace de noche, se asustan y el villano crece. Cada capítulo tiene final bueno y final malo, contado
-en una cinta de texto (`js/cuentos.js`): en Caperucita llegan los animales del bosque y la abuela sale a abrazarla.
+en una cinta de texto (`js/cuentos.js`).
 
 ## Personajes
 Cada personaje es un muñeco articulado (`js/muneco.js`, `js/bichos.js`, `js/reparto.js`) que se dibuja fotograma a fotograma, como en la animación clásica:
@@ -103,13 +105,14 @@ Cada nivel superado da más estrellas. Está ajustada con el jugador automático
 No hay que compilar nada; solo hace falta servir la carpeta.
 ```bash
 python3 -m http.server -d geiser 8123        # y abrir http://localhost:8123
-node --test geiser/test/*.test.mjs            # pruebas de las reglas, los cuentos y la música
+node --test geiser/test/*.test.mjs            # pruebas de las reglas, los cuentos, la música y Caperucita
 ```
 - `js/worlds.js` libros, villanos, poderes, dificultad y capítulos
 - `js/logic.js` reglas y trampas, sin gráficos
 - `js/bot.js` jugador automático (rivales y pistas)
 - `js/pixel.js` motor de píxeles: tramado, letra de mapa de bits, ventanas y fichas · `js/icons.js` dibujos de las fichas
-- `js/gl.js` motor 3D · `js/teatro.js` libro desplegable · `js/reparto.js` personajes · `js/decorado.js` decorados · `js/trazo.js` trazo y sombreado de los dibujos
+- `js/compania.js` Caperucita mirando la partida · `js/cine.js` el motor que la dibuja
+- `js/gl.js` motor 3D del librero y del teatrillo · `js/teatro.js` libro desplegable · `js/reparto.js` personajes · `js/decorado.js` decorados · `js/trazo.js` trazo y sombreado de los dibujos
 - `js/cuentos.js` reparto, guion y narrador de cada cuento · `js/shelf.js` librero en 3D, lomos y tapas · `js/scene.js` las dos pantallas · `js/art.js` retratos y papel
 - `js/audio.js` música, remates y efectos · `js/partitura.js` pulsos y acordes (lo escribe `musica/grabaciones.py`) · `js/creditos.js` créditos · `audio/` grabaciones
 - `js/main.js` menús, partidas y controles

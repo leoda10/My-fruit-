@@ -3,10 +3,10 @@
 // gana: el final de cada capítulo · pierde: el final triste (siempre se puede volver a leer).
 export const CUENTOS = {
   caperucita: { heroe: 'caperucita', amigos: ['petirrojo', 'conejo', 'ciervo', 'lenador'], final: 'abuela', villano: 'lobo',
-    inicio: ['Caperucita sale con su cesta. El bosque escucha.', 'El sendero se estrecha entre los pinos.', 'La puerta de la abuela está abierta. Qué raro.'],
-    llega: ['Un petirrojo le enseña el camino.', 'El conejo salta de su madriguera: ¡va con ella!', 'El ciervo aparta las ramas para que pase.', 'El leñador oye su canción y se une.'],
-    mal: ['Se apaga el sol. Algo respira entre los árboles…', '¡Qué dientes tan grandes tienes!'], vuelve: 'El lobo se aparta. Vuelve la luz.',
-    gana: ['Los animales la acompañan hasta el claro.', 'Ya se ve humo en la chimenea de la abuela.', 'La abuela sale a abrazarla. ¡Merienda para todos!'], pierde: 'El lobo llegó antes. Pero este cuento se puede leer otra vez.' },
+    inicio: ['¡Hola! Me quedo aquí a verte jugar.', 'Este es más difícil… ¡Concéntrate!', 'El último capítulo. ¡Ay, qué nervios!'],   // en este libro habla ella: mira la partida (compania.js)
+    llega: ['¡Vas muy bien!', '¡Eso, sigue así!', '¡Cada vez juegas mejor!', '¡Ya falta poquito!'],
+    mal: ['Mmm… eso se está llenando.', '¡Ay, ay, ay! ¡Vacía esa columna!'], vuelve: 'Uf… ya pasó. ¡Seguimos!',
+    gana: ['¡Lo lograste! ¡Sabía que podías!', '¡Otro más! ¡Qué manera de jugar!', '¡Terminamos el libro! ¡Qué emoción!'], pierde: 'No pasa nada… ¿Lo intentamos otra vez?' },
   isla: { heroe: 'jim', amigos: ['loro', 'livesey', 'smollett', 'gunn'], final: 'cofre', villano: 'silver',
     inicio: ['Jim encuentra un mapa en el baúl del viejo marinero.', 'La Hispaniola echa el ancla frente a la isla.', 'La cruz roja está cerca. Y Silver también.'],
     llega: ['El loro grita: ¡Piezas de a ocho!', 'El doctor Livesey trae vendas y buen juicio.', 'El capitán Smollett despliega las velas.', 'Ben Gunn sale de su cueva. ¡Sabe el secreto!'],

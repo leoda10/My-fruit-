@@ -9,7 +9,7 @@ import { ACTOS } from './muneco.js';
 import { DECOR, CAJA } from './decorado.js';
 import { CUENTOS, amigos } from './cuentos.js';
 import { WORLDS, BOOKS, KINDS } from './worlds.js';
-import { CineTeatro, hayCine } from './cineteatro.js';
+import { Compania, hayCompania } from './compania.js';
 
 const D = 300, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), soft = (k) => k * k * (3 - 2 * k), near = (a, b, dt, v) => a + (b - a) * (1 - Math.exp(-dt * v));
@@ -84,12 +84,12 @@ export class Teatro {
   menudo(add) { for (const [k, v] of Object.entries(MOTA)) add('m' + k, () => punto(v)); add('piel', () => piel('#7c3828', '#481c18')); add('mesa', mesa); }
   hornea(ms) { const c = this.cola; if (!c) return; const t = performance.now(); do c.shift()(); while (c.length && performance.now() - t < ms); if (!c.length) this.cola = null; }
   /** Pone un cuento en escena. */
-  set(id) { if (this.id === id) return; this.id = id; this.cine = hayCine(id) ? new CineTeatro(id) : null; if (!this.cine) this.prepara(id); this.p = {}; this.E = {}; this.luz = 0; this.fiesta = []; this.chorro = []; this.hechos = 0; this.nuevo = 0; }
+  set(id) { if (this.id === id) return; this.id = id; this.cine = hayCompania(id) ? new Compania() : null; if (!this.cine) this.prepara(id); this.p = {}; this.E = {}; this.luz = 0; this.fiesta = []; this.chorro = []; this.hechos = 0; this.nuevo = 0; }
 
   // ---- lo que pasa
   /** o: { ch: 0-2 o null, k: avance, peligro, fin: 'gana' | 'pierde' | null, duelo, menu, humor, villano } */
   update(dt, o) {
-    if (this.cine) { this.rayo = Math.max(0, this.rayo - dt * 4); if (this.cine.luz < -0.7 && !still && Math.random() < dt * 0.3) this.rayo = 1; this.cine.update(dt, { ...o, rayo: this.rayo }); if (!this.cine.mal) return; this.cine = null; this.prepara(this.id); }   // sin cine, sale el teatro de papel
+    if (this.cine) { this.cine.update(dt, o); if (!this.cine.mal) return; this.cine = null; this.prepara(this.id); }   // sin cine, sale el teatro de papel
     this.t += dt; this.o = o; this.hornea(this.L.sheets.get(this.id)?.at.p1 ? 5 : 14); const T = CUENTOS[this.id], win = o.fin === 'gana', lose = o.fin === 'pierde', danger = lose ? 1 : win ? 0 : o.peligro || 0, k = win ? 1 : o.k || 0; this.nuevo = Math.max(0, this.nuevo - dt);
     const mal = clamp((danger - 0.3) / 0.36), luz = lose ? -1 : mal > 0 ? -mal : win ? 1 : k * 0.75; this.luz = near(this.luz, luz, dt, luz < this.luz ? 2.2 : 1.4); this.mal = mal;
     if (!T) { this.surge(dt); BOOKS.forEach((b, i) => { this.pop('h' + b, 1, dt, 0.25 + i * 0.09); const k = (i - 3.5) / 3.5, s = this.actor('h' + b, CUENTOS[b].heroe, k * 82, -26 + Math.abs(k) * 44 - (i % 2) * 12, 52, i < 4 ? 1 : -1); this.actua(s, dt, Math.random() < 0.3 ? 'alegre' : 'calma'); }); return; }
@@ -127,6 +127,8 @@ export class Teatro {
     if (s.solo && !acaba) return; if (!acaba && !(ya && s.acto !== quiere)) return; s.solo = s.fin = false; const antes = s.acto; pon(quiere); if (antes === quiere) s.t -= A.n / A.fps;
   }
   /** Lo que pasa en el pozo se nota en escena. */
+  /** Lo que acaba de exclamar el personaje, si ha dicho algo; se lee una vez. */
+  get frase() { const f = this.cine?.frase || null; if (f) this.cine.frase = null; return f; }
   suceso(q, n = 0) {
     if (this.cine) return this.cine.suceso(q, n);
     const { heroe: H, villano: V } = this.E, t = this.t; if (!H) return; if (q === 'lanza' && n >= 5 && t - (this.ultimo || -9) > 2.6) { H.una = n >= 14 ? 'alegre' : 'senala'; this.ultimo = t; } else if (q === 'magia') for (const A of Object.values(this.E)) { if (A !== V && A.dentro) A.una = 'alegre'; } else if (q === 'aviso' && V) V.una = 'rie'; else if (q === 'trampa' && V) { V.una = 'ataca'; if (H.acto !== 'susto') H.una = 'susto'; }

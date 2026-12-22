@@ -1,7 +1,7 @@
 // Arranque, menús, partidas y controles de Géiser. Los menús se dibujan dentro de las pantallas.
 import { Logic } from './logic.js';
 import { Bot } from './bot.js';
-import { precarga } from './cineteatro.js';
+import { precarga } from './compania.js';
 import { Scene, TW, TOP } from './scene.js';
 import { text, para, word, panel, button, tile, wrap, DARK } from './pixel.js';
 import { paper, stars, retrato } from './art.js';
@@ -105,7 +105,7 @@ function frame(now) {
     if (game.stage < 2 && save.level !== 'pesadilla' && idle > 3.5 && !L.held) { if (!hint || !hint.S.cols[hint.c]?.[hint.i] || Math.floor(idle * 2) !== hint.k) { hint = helpBot.best(); if (hint) hint.k = Math.floor(idle * 2); } } else hint = null;
   } else if (state === 'end' && (endT -= dt) < 0) { state = 'result'; open(result); }
   if (page?.shelf) shelf.update(dt, page.door);
-  if (game) { p = progress(); if (state === 'play') { if (L.over || p.fail) finish(false); else if (p.done) finish(true); } o = obra(p); if (state !== 'pause') narra.update(dt, o); }
+  if (game) { p = progress(); if (state === 'play') { if (L.over || p.fail) finish(false); else if (p.done) finish(true); } o = obra(p); if (state !== 'pause') { const s = scene.teatro.frase; if (s && game.win === undefined && (!narra.dice || narra.dice.quien === 'cuento')) narra.di(s, 2, 'cuento', true); narra.update(dt, o); } }
   scene.draw(state === 'pause' ? 0 : dt, L, {
     board: !!game, dim: !!page && !!game, menu: !!page, cuento: page?.cuento || (game ? L.world.id : 'biblioteca'), obra: page?.obra || o || {}, hud: game && state !== 'result' ? p : null, foe: state === 'result' ? null : foe, dice: page && state !== 'result' ? page.dice && { s: page.dice } : narra?.dice, hint, fade,
     cursor: cursor && { c: cursor.c, y: L.held ? L.yOf(L.held) : cursor.y }, ready: state === 'play' && readyT > 0 && fade < 0.5 ? (readyT > 0.5 ? '¿Listo?' : '¡Ya!') : '',
@@ -253,7 +253,7 @@ function options(from = 'home') {
     dice: `${save.free ? 'También cambias fichas de columna.' : 'Cada ficha se queda en su columna.'}`, view(g) { scene.tira(g, 'Ajustes'); } };
 }
 
-const HELP = [['oro', 'Junta tres iguales', 'Arrastra una ficha. Tres iguales, en fila o columna, se vuelven espuma y levantan todo lo que tienen encima.'], ['foam', 'Remata en el aire', 'Si el grupo pesa, sube un poco y se hunde. Junta otras tres dentro de él y cogerá más fuerza.'], ['lila', 'Encadena', 'Si un grupo aterriza y enciendes otro trío al momento, la cadena sigue y vale más.'], ['oro', 'No dejes que rebose', 'Una columna llena se pone roja. Vacíala antes de que se acabe el tiempo. La música te avisa.'], ['rosa', 'Mira el teatrillo', 'Si vas bien, los amigos se unen y el cuento avanza. Si el pozo se llena, oscurece y el villano se acerca.'], ['lila', 'Cuidado con el villano', 'Cada cierto tiempo hace trampa: sopla, congela, baraja o mancha de tinta. Antes siempre avisa con un grito.'], ['barra', 'La barra mágica', 'Se llena a la izquierda juntando fichas. Llena, diez segundos de magia: todo va lento y cada trío sale disparado y vale más.'], ['cohete', 'El cohete', 'Tócalo dos veces seguidas: toda su columna vuela al cielo. Con un toque lo arrastras a la columna que quieras.'], ['globo', 'El pez globo y el pulpo', 'También con dos toques. El globo levanta tres columnas. El pulpo tiñe un tipo de ficha para igualarlo a otro.'], ['oro', 'Botones', 'Corriente: llegan más rápido. Teclado: flechas, espacio para coger y mayúsculas para la corriente.']];
+const HELP = [['oro', 'Junta tres iguales', 'Arrastra una ficha. Tres iguales, en fila o columna, se vuelven espuma y levantan todo lo que tienen encima.'], ['foam', 'Remata en el aire', 'Si el grupo pesa, sube un poco y se hunde. Junta otras tres dentro de él y cogerá más fuerza.'], ['lila', 'Encadena', 'Si un grupo aterriza y enciendes otro trío al momento, la cadena sigue y vale más.'], ['oro', 'No dejes que rebose', 'Una columna llena se pone roja. Vacíala antes de que se acabe el tiempo. La música te avisa.'], ['rosa', 'Mira el teatrillo', 'Si vas bien, llegan los amigos; si el pozo se llena, oscurece. Caperucita te mira jugar y lo vive contigo.'], ['lila', 'Cuidado con el villano', 'Cada cierto tiempo hace trampa: sopla, congela, baraja o mancha de tinta. Antes siempre avisa con un grito.'], ['barra', 'La barra mágica', 'Se llena a la izquierda juntando fichas. Llena, diez segundos de magia: todo va lento y cada trío sale disparado y vale más.'], ['cohete', 'El cohete', 'Tócalo dos veces seguidas: toda su columna vuela al cielo. Con un toque lo arrastras a la columna que quieras.'], ['globo', 'El pez globo y el pulpo', 'También con dos toques. El globo levanta tres columnas. El pulpo tiñe un tipo de ficha para igualarlo a otro.'], ['oro', 'Botones', 'Corriente: llegan más rápido. Teclado: flechas, espacio para coger y mayúsculas para la corriente.']];
 const ENSAYO = [[0.1, 0], [0.35, 0], [0.7, 0], [0.3, 0.7], [0.8, 0], [0.4, 0.9], [0.5, 0], [0.6, 0], [0.7, 0], [0.8, 0]];   // avance y peligro que se enseñan en cada página
 function how() {
   const i = how.i || 0, [k, t, s] = HELP[i], go = (d) => { how.i = (i + d + HELP.length) % HELP.length; open(how, true); };
@@ -275,7 +275,7 @@ function result() {
   const m = end ? `Los ocho cuentos ya tienen final. Has devuelto ${save.home} dibujos a sus páginas.` : g0.record ? '¡Nuevo récord en este libro!' : `${V.name}: ${V[g0.win ? 'lose' : 'win']}`, r = [['Devueltos', s.launched], ['Cadena', '×' + Math.max(1, s.chain)], ['Grupo', s.raft], ['Tiempo', clock(L.t)]];
   return { back: goBook, items: stack(158, [...(more ? [[(i + 1) % 3 ? 'Capítulo siguiente' : 'Libro siguiente', () => { save.book = JOURNEY[i + 1].world; store(); if ((i + 1) % 3) stage(i + 1); else goBook(); }, 'red']] : []), ['Otra vez', again, more ? 'blue' : 'red'], ['Cerrar el libro', goBook, 'grey']]),
     paint(g) { paper(g, 6, 12, 180, 138); text(g, `PUNTOS · ${LEVELS[save.level].name}`, 96, 21, { at: 'c', col: '#806040' }); text(g, String(L.score).padStart(7, '0'), 96, 36, { k: 2, out: DARK, at: 'c', low: '#ffd848' }); if (i !== undefined) stars(g, 79, 57, starsOf(i)); r.forEach(([a, b], j) => { const x = j % 2 ? 101 : 17, y = 77 + (j >> 1) * 13; text(g, a, x, y, { col: '#806040' }); text(g, b, x + 74, y, { col: '#403020', at: 'r' }); }); g.fillStyle = '#c8a878'; g.fillRect(17, 103, 158, 1); para(g, m, 17, 110, 158, { at: 'c', col: end || g0.record ? '#403020' : '#a01838' }); },
-    view(g, h) { const c = word(title, h > 190 ? 34 : 26); g.drawImage(c, (TW - c.width) / 2 | 0, h > 190 ? 8 : -3); } };
+    view(g, h) { const ella = scene.teatro.cine && h < TW, c = word(title, h > 190 ? 34 : ella ? 21 : 26); g.drawImage(c, ella ? 1 : (TW - c.width) / 2 | 0, h > 190 ? 8 : -3); } };
 }
 
 idleAt(save.book); scene.layout(L.world); open(title); fade = 0;

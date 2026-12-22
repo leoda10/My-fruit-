@@ -72,7 +72,7 @@ def plano(n, d): n = V(*n); n = n / np.linalg.norm(n); return lambda p: p @ n - 
 def smin(a, b, k): h = np.maximum(k - np.abs(a - b), 0) / k; return np.minimum(a, b) - h * h * k * 0.25
 def une(*l, k=0.02):
     def f(p):
-        d = l[0](p)
+        d = (l[0][0] if isinstance(l[0], tuple) else l[0])(p)
         for g in l[1:]: g, q = g if isinstance(g, tuple) else (g, k); d = smin(d, g(p), q) if q else np.minimum(d, g(p))
         return d
     return f

@@ -25,7 +25,7 @@ export class Scene {
     const fit = Math.max(0.5, dpr * Math.max(book, pile)), whole = Math.floor(fit), exact = (whole === 1 || whole % 2 === 0 || whole % 3 === 0) && whole >= 1 && whole / fit > 0.94, s = (exact ? whole : fit) / dpr, up = Math.ceil(fit) + 1, N = this.N = exact ? whole : up + (up % 2);
     this.f = N % 2 === 0 ? 2 : N % 3 === 0 ? 3 : 1;   // píxeles de 3D por píxel de consola
     this.VH = isBook ? TH : Math.max(96, Math.min(180, Math.floor((H - 92 - sb) / s) - TH - 4));
-    this.s = s;
+    this.s = s; this.hacia = isBook ? [-(TW + 8), 0] : [0, this.VH + 4 + 6 / s];   // dónde queda la pantalla táctil vista desde la de los personajes
     document.body.classList.toggle('book', isBook);
     root.style.setProperty('--s', s + 'px');
     for (const [c, w, h] of [[this.view, TW, this.VH], [this.touch, TW, TH]]) { if (c.width !== w * N || c.height !== h * N) { c.width = w * N; c.height = h * N; } c.style.imageRendering = exact ? 'pixelated' : 'auto'; c.style.width = w * s + 'px'; c.style.height = h * s + 'px'; c.getContext('2d').imageSmoothingEnabled = false; }
@@ -62,16 +62,25 @@ export class Scene {
   puff(x, y, n, v = 50, cols = ['#ffffff', '#a8f0ff', '#50c0e8']) { for (let i = 0; i < n && this.parts.length < 260; i++) { const a = rand(0, 6.3), q = rand(0.3, 1) * v; this.parts.push({ x, y, vx: Math.cos(a) * q, vy: Math.sin(a) * q, t: 0, life: rand(0.25, 0.65), c: cols[i % cols.length] }); } }
   pop(s, x, y, size = 20, cols) { this.pops.push({ c: word(s, size, ...(cols || [])), x, y, t: 0 }); }
 
+  /** Dónde está la acción: ahí mira quien esté viendo la partida. */
+  mirar(x, y) { this.ve = [x, y]; this.veT = 1.1; }
+  /** El punto que mira: la ficha que llevas, lo último que ha pasado o la columna más alta. */
+  punto(L, dt) {
+    const b = L.held; if (b) this.mirar(this.px(b.c), this.py(L.yOf(b))); else if ((this.veT = (this.veT || 0) - dt) < 0) { let c = 0; const h = L.ground.cols; h.forEach((l, i) => { if (l.length > h[c].length) c = i; }); this.ve = [this.px(c), this.py(h[c].length)]; }
+    const q = (this.va ??= [...this.ve]), k = 1 - Math.exp(-dt * 7); q[0] += (this.ve[0] - q[0]) * k; q[1] += (this.ve[1] - q[1]) * k; return [q[0] + this.hacia[0], q[1] + this.hacia[1]];
+  }
+
   onEvent(e, L) {
+    if (e.type === 'finish' && e.sent) this.teatro.suceso('lanza', e.sent);   // la jugada entera, no cada puñado que sale
     if (e.type === 'ignite') {
-      const ys = e.cells.map((b) => L.yOf(b));
+      const ys = e.cells.map((b) => L.yOf(b)); this.mirar(this.px(e.cells[0].c), this.py(ys[0]));
       e.cells.forEach((b, i) => { this.puff(this.px(b.c), this.py(ys[i]), 6, 70); this.rings.push({ x: this.px(b.c), y: this.py(ys[i]), t: 0 }); });
       if (e.boosts > 1) { this.pop('×' + e.boosts, this.px(e.cells.reduce((s, b) => s + b.c, 0) / ys.length), this.py(ys.reduce((a, b) => a + b, 0) / ys.length), Math.min(46, 22 + e.boosts * 4)); }
       if (e.magic) this.pop('×' + (e.magic + 1), this.px(e.cells[0].c), this.py(ys[0]) - 10, Math.min(44, 24 + e.magic * 4), ['#fffff0', '#ffc030', '#9828a0']);
       else for (let i = 0; i < Math.min(14, e.cells.length * 2); i++) { const b = e.cells[i % e.cells.length]; this.gotas.push({ x: this.px(b.c), y: this.py(L.yOf(b)), t: -0.1 - i * 0.035, dx: rand(-30, 30), dy: rand(-46, -8), i }); }   // la energía vuela a la barra
       if (!still) this.shake = Math.min(5, 1 + e.boosts + e.size * 0.04);
     } else if (e.type === 'launch') {
-      for (const b of e.blocks) this.puff(this.px(b.c), TOP, 2, 40); this.teatro.lanza(e.blocks.filter((b) => !b.special).map((b) => b.kind)); this.teatro.suceso('lanza', e.blocks.length);
+      for (const b of e.blocks) this.puff(this.px(b.c), TOP, 2, 40); this.teatro.lanza(e.blocks.filter((b) => !b.special).map((b) => b.kind)); this.mirar(this.px(e.blocks[0].c), TOP);
     } else if (e.type === 'warn') { this.gesto('alegre', 2.6); this.teatro.suceso('aviso'); if (!still) this.shake = 2; } else if (e.type === 'trick') {
       for (const b of e.cells || []) this.puff(this.px(b.c), this.py(L.yOf(b)), 2, 60, e.trick === 'hielo' ? ['#ffffff', '#88e0ff'] : ['#ffffff', '#ffd850', '#f05060']); this.flash = 0.6; if (!still) this.shake = 6; this.teatro.rayo = 1; this.teatro.suceso('trampa');
     } else if (e.type === 'stuck') this.puff(this.px(e.b.c), this.py(L.yOf(e.b)), 4, 30, ['#ffffff', '#88e0ff']); else if (e.type === 'finish' && e.sent >= 12) this.pop(`¡${e.sent}!`, TW / 2, TOP + 34, 26, ['#ffffff', '#58d8ff', '#1848a0']);
@@ -86,8 +95,8 @@ export class Scene {
   /** o: { board, dim, menu, cuento (libro en escena), obra (estado del teatrillo), hud, foe (su pozo), dice (lo que se cuenta), cursor, hint, ready, base(g, f), view(g, alto), touch(g), fade } */
   draw(dt, L, o) {
     this.t += dt; if ((this.villanoT -= dt) < 0) this.villano = null; this.shake *= Math.exp(-dt * 8); this.magia += ((L.active && o.board ? 1 : 0) - this.magia) * (1 - Math.exp(-dt * 5)); this.nivel += ((L.active ? L.active.left / MAGIC_TIME : L.meter) - this.nivel) * (1 - Math.exp(-dt * 9)); this.brillo = Math.max(0, this.brillo - dt * 3); this.flash = Math.max(0, this.flash - dt * 3);
-    this.teatro.set(o.cuento); this.teatro.update(dt * (1 - this.magia * 0.4), { ...o.obra, magia: this.magia, duelo: !!o.foe, villano: o.foe && (o.foe.alarm > 0.2 || o.foe.over) ? 'susto' : this.villano });
-    this.drawView(L, o); this.drawTouch(dt, L, o);
+    this.teatro.set(o.cuento); this.teatro.update(dt * (1 - this.magia * 0.4), { ...o.obra, magia: this.magia, duelo: !!o.foe, villano: o.foe && (o.foe.alarm > 0.2 || o.foe.over) ? 'susto' : this.villano, punto: o.board ? this.punto(L, dt) : null, titulo: !!(o.view && o.board) });
+    this.menu = !!o.menu; this.duelo = !!o.foe; this.drawView(L, o); this.drawTouch(dt, L, o);
     for (const [out, src, h, base] of [[this.v, this.vs, this.VH, (g) => this.teatro.draw(g, TW, this.VH, this.f)], [this.g, this.ts, TH, o.base]]) {
       out.setTransform(this.N, 0, 0, this.N, 0, 0); base?.(out, this.f); out.drawImage(src, 0, 0);
       if (o.fade > 0) this.turn(out, h, Math.min(1, o.fade));
@@ -111,12 +120,21 @@ export class Scene {
   tira(g, a, b = '', k = null) { panel(g, 0, 0, TW, k === null ? 17 : 21); text(g, a, 6, 6, { out: DARK, low: '#ffe8a0' }); if (b) text(g, b, TW - 6, 6, { col: '#ffffff', low: '#88f0a0', out: DARK, at: 'r' }); if (k !== null) meter(g, 5, 14, TW - 10, 5, Math.max(0, Math.min(1, k)), ['#90f070', '#28a048'], 24); }
   /** Cinta de papel con la frase del cuento; entra desde abajo. */
   cinta(g, { s, quien = 'cuento', edad = 9 }) {
+    if (this.teatro.cine) return this.globo(g, s, quien, edad);
     const l = wrap(s, 176), foe = quien === 'foe', h = l.length * 11 + 8, k = still ? 1 : Math.min(1, edad / 0.22), y = I(this.VH - (h + 3) * k), n = Math.max(...l.map((x) => width(x))) + 14, x = I((TW - n) / 2);
     panel(g, x, y, n, h, 'sand'); g.fillStyle = foe ? '#a01838' : quien === 'pista' ? '#1c6078' : '#b08850'; g.fillRect(x + 3, y + 3, 1, h - 6); g.fillRect(x + n - 4, y + 3, 1, h - 6); l.forEach((q, i) => text(g, q, TW / 2, y + 5 + i * 11, { col: foe ? '#a01838' : quien === 'pista' ? '#10485c' : '#403020', at: 'c' }));
   }
+  /** Globo de tebeo. En la pantalla apaisada va a su izquierda; en la alta, debajo. Con rabillo si habla ella. */
+  globo(g, s, quien, edad) {
+    const alta = this.VH > TW, ella = quien === 'cuento' && !this.menu, foe = quien === 'foe'; let l = wrap(s, this.duelo ? 92 : 76), lado = !alta && l.length < 8; if (!lado) l = wrap(s, 170);
+    const n = Math.max(...l.map((x) => width(x))) + 14, h = l.length * 11 + 9, k = still ? 1 : Math.min(1, edad / 0.14), x = lado ? 5 : I((TW - n) / 2), y = lado ? (this.duelo ? Math.min(72, this.VH - h - 3) : 28) + I((1 - k) * 5) : this.VH - h - 4 + I((1 - k) * 6), fo = foe ? '#a01838' : quien === 'pista' ? '#e2f4fb' : '#ffffff';
+    g.fillStyle = DARK; g.fillRect(x + 2, y, n - 4, h); g.fillRect(x, y + 2, n, h - 4); g.fillRect(x + 1, y + 1, n - 2, h - 2); g.fillStyle = fo; g.fillRect(x + 2, y + 1, n - 4, h - 2); g.fillRect(x + 1, y + 2, n - 2, h - 4);
+    if (ella) for (let i = 0; i < 6; i++) { if (lado) { const Y = y + Math.min(h - 10, 12); g.fillStyle = DARK; g.fillRect(x + n - 1 + i, Y - 1 + (i >> 1), 1, 8 - i); g.fillStyle = fo; g.fillRect(x + n - 1 + i, Y + (i >> 1), 1, Math.max(0, 6 - i)); } else { const X = I(Math.max(x + 4, Math.min(x + n - 14, (this.teatro.cine.cara?.[0] ?? TW / 2) - 4))); g.fillStyle = DARK; g.fillRect(X + (i >> 1), y - i, 9 - i, 1); g.fillStyle = fo; g.fillRect(X + 1 + (i >> 1), y - i, Math.max(0, 7 - i), 1); } }
+    l.forEach((q, i) => text(g, q, x + n / 2, y + 6 + i * 11, { col: foe ? '#fff0c8' : quien === 'pista' ? '#10485c' : '#5a1c2c', at: 'c' }));
+  }
   /** El pozo del rival, en pequeño. */
   drawFoe(g, o) {
-    const F = o.foe, n = this.VH > 190 ? 6 : 4, w = F.W * n, h = 11 * n, x = TW - w - 5, y = 22;
+    const F = o.foe, n = this.VH > 190 ? 6 : 4, w = F.W * n, h = 11 * n, x = this.teatro.cine && n < 6 ? 6 : TW - w - 5, y = 22;   // con Caperucita en la pantalla apaisada, a la izquierda: la derecha es de ella
     panel(g, x - 3, y - 3, w + 6, h + 6, 'grey'); g.fillStyle = hex(this.world.well); g.fillRect(x, y, w, h); g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
     F.full.forEach((f, c) => { if (f > 0 && Math.floor(this.t * 6) % 2) { g.fillStyle = '#f03838'; g.fillRect(x + c * n, y, n, h); } });
     const put = (b, r) => g.drawImage(mini(b.foam ? 'foam' : b.special || b.kind, n), x + b.c * n, I(y + h - (r + 1) * n));
