@@ -4,8 +4,8 @@ Juego de puzle de acción, original e independiente de Mi Frutita. Los dibujos s
 hundida: junta tres iguales y saldrán a chorro hacia la superficie, de vuelta a su página, con todo lo que tengan encima.
 
 El género (lanzar bloques hacia arriba en vez de borrarlos) viene de los puzles de Nintendo DS de los 2000.
-El nombre, los personajes, los textos, los dibujos, la música y el código son propios. Los cuentos son clásicos de dominio público, y las fichas
-se inspiran en las láminas de sus primeras ediciones (Tenniel, Denslow, Doré, Neuville, Dulac, Rhead).
+El nombre, los textos, los dibujos y el código son propios. Los cuentos y sus personajes son clásicos de dominio público, dibujados aquí de nuevo
+a partir de las láminas de sus primeras ediciones (Tenniel, Denslow, Doré, Neuville, Dulac, Rhead). La música también es clásica; está más abajo.
 
 ## Estilo
 Imita las limitaciones de una portátil de dos pantallas de los 2000: 192 px de ancho por pantalla, 5 bits por canal,
@@ -30,27 +30,40 @@ Se puede mover en todas direcciones o solo en vertical (Ajustes).
 Cada libro tiene tres capítulos (el último es un duelo), partida sin fin y contrarreloj, y su propia gravedad, fichas, villano y música.
 | Libro | Villano | Música |
 |---|---|---|
-| Caperucita Roja | El Lobo (sopla) | De puntillas por el bosque: flauta y celesta; el lobo contesta con el fagot |
-| La isla del tesoro | John Silver (cañonazo) | Mar abierto en 6/8: trompa y arpa |
-| Alicia en el País de las Maravillas | La Reina de Corazones (baraja) | Vals de caja de música que cambia de tono sin avisar |
-| 20.000 leguas de viaje submarino | Capitán Nemo (tinta) | Lento y hondo: vibráfono, coro y un órgano lejano |
-| La Reina de las Nieves | La Reina de las Nieves (hielo) | Celesta y arpa, como nieve que cae |
-| Las mil y una noches | El Genio Gato (prisa) | Oboe y arpa sobre una escala oriental |
-| El mago de Oz | La Bruja del Oeste (ciclón) | Paseo de clarinete con un ciclón en medio |
-| El libro sin nombre | Madame Polilla (todas) | Caja de música encantada |
+| Caperucita Roja | El Lobo (sopla) | Grieg, *En la gruta del rey de la montaña* |
+| La isla del tesoro | John Silver (cañonazo) | *Greensleeves*, tradicional inglesa |
+| Alicia en el País de las Maravillas | La Reina de Corazones (baraja) | Debussy, *Arabesque* n.º 1 |
+| 20.000 leguas de viaje submarino | El Pulpo Gigante (tinta) | Beethoven, *Claro de luna*, primer movimiento |
+| La Reina de las Nieves | La Reina de las Nieves (hielo) | Leontóvich, *Shchedryk* |
+| Las mil y una noches | El Genio de la Vasija (prisa) | Satie, *Gnossienne* n.º 1 |
+| El mago de Oz | La Bruja del Oeste (ciclón) | Dvořák, *Largo* de la Sinfonía del Nuevo Mundo |
+| El libro sin nombre | Madame Polilla (todas) | Fauré, *Pavana* |
+
+En la biblioteca suena la *Gymnopédie* n.º 1 de Satie.
+
+El pozo empieza vacío y las primeras fichas llegan deprisa. Un capítulo cerrado explica qué hay que superar antes.
+
+## Teatrillo
+La otra pantalla es un libro desplegable en 3D con los personajes del cuento (`js/teatro.js`). Si la partida va bien se les van uniendo amigos
+y sale el sol; si el pozo se llena, se hace de noche, se asustan y el villano crece. Cada capítulo tiene final bueno y final malo, contado
+en una cinta de texto (`js/cuentos.js`): en Caperucita llegan los animales del bosque y la abuela sale a abrazarla.
 
 ## Librero
 La biblioteca es un librero en 3D (`js/shelf.js`): se abren las puertas, los libros se ven de canto con su nombre y el que se toca
-sale, gira y se abre. Son cajas con textura en WebGL, dibujadas a 192×256. Si el navegador no tiene WebGL, se ve de frente y sin profundidad.
+sale, gira y se abre. El librero y el teatrillo usan el mismo motor WebGL propio (`js/gl.js`), dibujado al doble o triple de la resolución de la consola.
+Si el navegador no tiene WebGL, se ven de frente y sin profundidad.
 
 ## Música
-Los temas son originales (`musica/temas.py`) y se graban con instrumentos muestreados del banco FluidR3 GM (Frank Wen, licencia MIT).
+Son obras de dominio público, arregladas para esta orquesta (`musica/temas.py`, `musica/componer.py`) y tocadas nota a nota con grabaciones reales de instrumentos
+(`musica/orquesta.py`): cada muestra se afina, se adelanta lo que tarda en sonar y se pone en una sala con eco largo. La versión tranquila lleva las cuerdas con sordina.
 De cada uno hay tres versiones con los mismos compases: tranquila, tensa y desesperada. El juego pasa de una a otra en la barra de compás
 según se llena el pozo (`Logic.pressure`). Al terminar el nivel la música se apaga, suena un remate corto y queda en silencio.
 También calla en pausa y con la página oculta. El volumen se elige en Ajustes. Los efectos usan los mismos instrumentos y el acorde que está sonando.
 
 Para volver a grabarla (un minuto y pico): `python3 geiser/musica/componer.py`; los requisitos están al principio del archivo.
-Volumen medido: −25 LUFS la tranquila, −24 la tensa y −22 la desesperada, antes del volumen del juego.
+Volumen medido: −25 LUFS la tranquila, −23 la tensa y −21 la desesperada, antes del volumen del juego.
+
+Muestras: [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE), de Versilian Studios y Sam Gossner (CC0). El coro y la celesta salen de FluidR3 GM, de Frank Wen (MIT).
 
 **Dificultad** (Fácil, Difícil, Pesadilla): cambia la lluvia, el margen al rebosar, la frecuencia de las trampas, la rapidez del rival y las metas.
 Cada nivel superado da más estrellas. Está ajustada con el jugador automático, no con personas.
@@ -59,12 +72,13 @@ Cada nivel superado da más estrellas. Está ajustada con el jugador automático
 No hay que compilar nada; solo hace falta servir la carpeta.
 ```bash
 python3 -m http.server -d geiser 8123        # y abrir http://localhost:8123
-node --test geiser/test/*.test.mjs            # pruebas de las reglas y de la música
+node --test geiser/test/*.test.mjs            # pruebas de las reglas, los cuentos y la música
 ```
 - `js/worlds.js` libros, villanos, poderes, dificultad y capítulos
 - `js/logic.js` reglas y trampas, sin gráficos
 - `js/bot.js` jugador automático (rivales y pistas)
 - `js/pixel.js` motor de píxeles: tramado, letra de mapa de bits, ventanas y fichas · `js/icons.js` dibujos de las fichas
-- `js/art.js` personajes y paisajes · `js/shelf.js` librero en 3D, lomos y tapas · `js/scene.js` las dos pantallas
+- `js/gl.js` motor 3D · `js/teatro.js` libro desplegable · `js/reparto.js` personajes · `js/decorado.js` decorados · `js/trazo.js` trazo y sombreado de los dibujos
+- `js/cuentos.js` reparto, guion y narrador de cada cuento · `js/shelf.js` librero en 3D, lomos y tapas · `js/scene.js` las dos pantallas · `js/art.js` retratos y papel
 - `js/audio.js` música por capas de intensidad, remates y efectos · `js/partitura.js` compases y acordes (lo escribe `musica/componer.py`) · `audio/` grabaciones
 - `js/main.js` menús, partidas y controles

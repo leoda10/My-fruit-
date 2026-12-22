@@ -122,7 +122,7 @@ function finish(win) {
 // ------------------------------------------------------------ controles
 const held = { on: false, id: null, at: [0, 0] }, T = $('touch');
 const local = (e) => { const r = T.getBoundingClientRect(); return [(e.clientX - r.left) / scene.s, (e.clientY - r.top) / scene.s]; };
-const hit = ([x, y]) => page?.items.find((b) => !b.off && x >= b.x - 2 && x <= b.x + b.w + 2 && y >= b.y - 2 && y <= b.y + b.h + 3);
+const hit = ([x, y]) => page?.items.find((b) => (!b.off || b.cerrado) && x >= b.x - 2 && x <= b.x + b.w + 2 && y >= b.y - 2 && y <= b.y + b.h + 3);
 T.addEventListener('pointerdown', (e) => {
   wake(); showFocus = false; const p = local(e);
   if (page) { down = hit(p) || null; return; }
@@ -141,7 +141,7 @@ addEventListener('pointerup', (e) => {
   if (down) { const b = down; down = null; if (e.target === T && hit(local(e)) === b) press(b); }
 });
 addEventListener('pointercancel', (e) => { down = null; if (e.pointerId === held.id) { held.on = false; held.id = null; L.release(); } });
-function press(b) { fx('ui'); b.act(); }
+function press(b) { if (b.off) { fx('no'); page.dice = b.cerrado; say(b.cerrado); return; } fx('ui'); b.act(); }
 
 function usePower() { wake(); if (state === 'play' && readyT <= 0 && !L.usePower() && !L.active) narra.di('Da empujones en el aire para llenar la barra.', 3, 'pista', true); }
 function setFast(on) { on = on && state === 'play'; if (L) L.fast = on; $('fast').classList.toggle('on', on); }
@@ -216,7 +216,7 @@ function book() {
   const W = WORLDS[save.book], at = BOOKS.indexOf(save.book) * 3, best = (m) => save.best[[m, save.book, save.level].join(':')];
   const free = (goal) => () => start({ world: save.book, goal, time: goal === 'reloj' ? 120 : 0 });
   return { cuento: save.book, obra: leido(save.book), dice: W.note, back: goLibrary, items: [back(goLibrary),
-    ...[0, 1, 2].map((k) => { const i = at + k, off = !openTo(i); return { x: 8, y: 27 + k * 39, w: 176, h: 35, off, label: `Capítulo ${k + 1}: ${chapter(i, save.level).text}`, act: () => stage(i), draw(g, on) { const y = this.y + (on ? 1 : 0), now = i === next(); panel(g, 8, y, 176, 35, off ? 'grey' : now ? 'red' : 'green'); text(g, k === 2 ? 'Duelo final' : `Capítulo ${k + 1}`, 15, y + 5, { out: DARK, col: '#fff0a0' }); wrap(chapter(i, save.level).text, 164).slice(0, 2).forEach((s, j) => text(g, s, 15, y + 19 + j * 11, { out: DARK })); if (off) g.drawImage(lock(), 166, y + 3); else stars(g, 148, y + 3, starsOf(i)); } }; }),
+    ...[0, 1, 2].map((k) => { const i = at + k, off = !openTo(i); return { x: 8, y: 27 + k * 39, w: 176, h: 35, off, cerrado: k ? `Cerrado: primero supera el capítulo ${k}.` : at && `Cerrado: primero gana el duelo de ${WORLDS[BOOKS[at / 3 - 1]].name}.`, label: `Capítulo ${k + 1}: ${chapter(i, save.level).text}`, act: () => stage(i), draw(g, on) { const y = this.y + (on ? 1 : 0), now = i === next(); panel(g, 8, y, 176, 35, off ? 'grey' : now ? 'red' : 'green'); text(g, k === 2 ? 'Duelo final' : `Capítulo ${k + 1}`, 15, y + 5, { out: DARK, col: '#fff0a0' }); wrap(chapter(i, save.level).text, 164).slice(0, 2).forEach((s, j) => text(g, s, 15, y + 19 + j * 11, { out: DARK })); if (off) g.drawImage(lock(), 166, y + 3); else stars(g, 148, y + 3, starsOf(i)); } }; }),
     { x: 8, y: 159, w: 86, h: 28, label: 'Sin fin', act: free('fin') }, { x: 98, y: 159, w: 86, h: 28, label: 'Reloj 2:00', act: free('reloj') },
     ...row(204, 'Dificultad', LV.map((k) => [k, LEVELS[k].name]), save.level, (v) => { save.level = v; store(); open(book, true); }, { col: '#806040' })],
   paint(g) { paper(g, 0, 0, TW, 256); head(g, W.short || W.name); text(g, 'Páginas sueltas', 9, 147, { col: '#806040' }); for (const [m, x] of [['fin', 90], ['reloj', 180]]) text(g, best(m) ? String(best(m)) : '-', x, 191, { col: '#a01830', at: 'r' }); text(g, 'Récord', 9, 191, { col: '#806040' }); },

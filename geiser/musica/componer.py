@@ -1,216 +1,207 @@
-"""Orquesta los temas y los graba con instrumentos muestreados (FluidR3 GM, licencia MIT) usando FluidSynth.
+"""Arregla y graba la música de Géiser con la orquesta de muestras de orquesta.py. Las partituras están en temas.py.
 
-    apt install fluidsynth fluid-soundfont-gm ffmpeg && pip install mido numpy scipy soundfile pyloudnorm
-    python componer.py [tema ...]
+    apt install fluidsynth fluid-soundfont-gm ffmpeg && pip install mido numpy scipy soundfile pyloudnorm librosa
+    git clone https://github.com/sgossner/VSCO-2-CE && VSCO=…/VSCO-2-CE python componer.py [tema[nivel] ...]
 
-De cada tema salen tres grabaciones con los mismos compases: 0 tranquila, 1 tensa, 2 desesperada.
-El juego salta de una a otra en la barra de compás. Cada archivo trae un poco de música antes y después del bucle,
-con la costura fundida, para que no se note aunque el navegador añada unos milisegundos al abrir el MP3.
-También graba los remates de ganar y perder y «toques.mp3», las notas sueltas con las que se tocan los efectos.
+De cada tema salen tres grabaciones con los mismos compases: 0 tranquila, 1 tensa, 2 desesperada; el juego salta de una a otra en la barra.
+Cada una se graba «en círculo»: la cola del final ya suena al principio, así que el bucle no tiene costura.
+La mezcla se hace midiendo: cada grupo (melodía, armonía, bajo, adornos, velo, percusión) se lleva a su sonoridad respecto a la melodía.
 """
 import json, os, random, re, subprocess, sys, tempfile
-import mido, numpy as np, pyloudnorm, soundfile as sf
+import numpy as np, pyloudnorm, soundfile as sf
 from scipy.signal import butter, sosfilt
-from temas import TEMAS, REMATES
+import orquesta; from orquesta import SR, tocar
+from temas import TEMAS
 
-AQUI = os.path.dirname(os.path.abspath(__file__)); SALIDA = os.path.join(AQUI, '..', 'audio')
-SF2 = '/usr/share/sounds/sf2/FluidR3_GM.sf2'; SR = 44100; TPB = 480; PRE = 0.4
-VEL = [1.0, 1.16, 1.4]; SUBE = [0, 0, 1]; LUFS = [-25.0, -23.5, -21.5]   # tempo, transporte y sonoridad de cada versión
-OCT = dict(trompa=-1, clarinete=-1, oboe=-1, chelo=-1, marcato=-1)   # la melodía está escrita aguda: cada uno la toca en su registro
-NOTA = dict(C=0, D=2, E=4, F=5, G=7, A=9, B=11)
-TIPO = {'': (0, 4, 7), 'm': (0, 3, 7), '7': (0, 4, 7, 10), 'm7': (0, 3, 7, 10)}
-# instrumento: programa GM, volumen, panorama, reverberación
-ORQ = dict(celesta=(8, 92, 50, 70), glock=(9, 60, 80, 80), caja=(10, 100, 56, 74), vibrafono=(11, 92, 54, 80), cristal=(98, 40, 70, 90), arpa=(46, 88, 40, 66),
-           cuerda=(49, 74, 64, 80), coro=(52, 52, 64, 96), tremolo=(44, 60, 74, 72), pizz=(45, 86, 76, 56), contrabajo=(43, 80, 84, 44), chelo=(42, 84, 78, 70), flauta=(73, 78, 48, 76),
-           clarinete=(71, 78, 58, 70), oboe=(68, 70, 56, 74), fagot=(70, 88, 76, 60), trompa=(60, 74, 44, 88), timbal=(47, 74, 64, 70), organo=(19, 34, 64, 96), marcato=(48, 78, 60, 60), campana=(14, 44, 70, 96))
-midi = lambda s: NOTA[s[0]] + s.count('#') - s[1:].count('b') + 12 * (int(s[-1]) + 1)
-def acorde(s):
-    m = re.match(r'([A-G][#b]?)(.*)$', s); return (NOTA[m[1][0]] + ('#' in m[1]) - ('b' in m[1])) % 12, TIPO[m[2]]
+AQUI = os.path.dirname(os.path.abspath(__file__)); SALIDA = os.path.join(AQUI, '..', 'audio'); PRE = 0.4; LUFS = [-24.5, -23.0, -21.0]; SUBE = [0, 0, 1]
+# sonoridad de cada grupo respecto a la melodía (dB), por versión
+MEZCLA = dict(mel=(0, 0, 0), arm=(-10, -9, -9), bajo=(-9, -8, -7.5), ador=(-7, -7, -8), velo=(-14, -13.5, -13), perc=(-15, -12, -9.5))
 
-class Partitura:
-    def __init__(self, tema, nivel, azar):
-        self.t, self.n, self.az, self.ev = tema, nivel, azar, {}; self.u = tema.get('unidad', 1)
-        self.C = tema['pulso'] * self.u; self.ac, self.mel = [], []   # (inicio, duración, raíz, tipo) · (inicio, duración, nota, sección, compás)
-        c = 0
-        for s in tema['forma'].split():
-            A, M = tema['partes'][s]
-            for a, m in zip(A.split('|'), M.split('|')):
-                ks = a.split(); t0 = c * self.C
-                for i, k in enumerate(ks): self.ac.append((t0 + i * self.C / len(ks), self.C / len(ks), *acorde(k)))
-                x = 0
-                for tok in m.split():
-                    p, d = tok.split('/'); d = float(d) * self.u
-                    if p != 'r': self.mel.append((t0 + x, d, midi(p), s, c))
-                    x += d
-                assert abs(x - self.C) < 1e-6, (s, m, x)
-                c += 1
-        self.compases = c; self.largo = c * self.C
-    def pon(self, inst, t, d, nota, vel, suelta=0.0):
-        """Una nota con pequeñas imprecisiones de mano humana."""
-        seg = self.az.gauss(0, 0.007) * self.t['bpm'] * VEL[self.n] / 60
-        self.ev.setdefault(inst, []).append((t + suelta + seg, max(0.06, d), int(nota), int(max(8, min(118, vel + self.az.gauss(0, 2.5))))))
+class Arreglo:
+    def __init__(self, tema, nivel):
+        f, bpm = TEMAS[tema]; self.p = f(); self.n = nivel; self.neg = 60 / bpm[nivel]; self.az = random.Random(f'{tema}{nivel}'); self.ev = {}; self.C = self.p['pulso']; self.L = self.p['compases'] * self.C
+    def pon(self, g, inst, t, d, n, v, corte=0.0, fijo=False):
+        inst += '_s' if self.n == 0 and inst in ('violin', 'violines', 'violas', 'chelos') else ''   # la versión tranquila lleva las cuerdas con sordina
+        s = 0 if fijo else self.az.gauss(0, 0.007); self.ev.setdefault(g, []).append((inst, t * self.neg + s, max(0.05, d * self.neg), n + (0 if fijo else SUBE[self.n]), min(1, max(0.05, v + self.az.gauss(0, 0.018))), corte))
+    def arco(self, t):   # las frases de cuatro compases crecen y descansan
+        x = (t % (4 * self.C)) / (4 * self.C); return 0.1 * np.sin(np.pi * min(1, x * 1.1)) - 0.03
+    def solo(self, notas, a=0, b=None):   # recorte por compases
+        b = self.p['compases'] if b is None else b; return [x for x in notas if a * self.C - 0.3 <= x[0] < b * self.C - 1e-6]
+    def canta(self, inst, notas, v, oct=0, g='mel', liga=1.0, corta=None):
+        """Una melodía ligada: cada nota se funde con la siguiente."""
+        fin = -9
+        for t, d, ns in notas:
+            for n in ns:
+                une = abs(t - fin) < 0.02 and corta is None; self.pon(g, inst, t, corta if corta else d * liga + 0.06 / self.neg, n + 12 * oct, v + self.arco(t) + (0.03 if t % self.C < 0.01 else 0), 0.05 if une else 0)
+            fin = t + d
+    def cuerdas(self, ac, v, insts=('chelos', 'violas', 'violines'), g='arm', oct=0):
+        """Acordes tenidos: cada voz guarda la nota mientras no cambia."""
+        ult = {}
+        for t, d, ns in ac:
+            nuevas = {}
+            for i, n in enumerate(sorted(ns)):
+                k = insts[min(len(insts) - 1, i * len(insts) // max(1, len(ns)))]; e = ult.get((k, n))
+                if e and abs(e[0] + e[1] - t) < 0.02 and e[1] < 3 * self.C: e[1] += d; nuevas[(k, n)] = e
+                else: nuevas[(k, n)] = [t, d, k, n]
+            for q, e in ult.items():
+                if nuevas.get(q) is not e: self.pon(g, e[2], e[0], e[1] + 0.12 / self.neg, e[3] + 12 * oct, v + self.arco(e[0]) * 0.7)
+            ult = nuevas
+        for e in ult.values(): self.pon(g, e[2], e[0], e[1] + 0.12 / self.neg, e[3] + 12 * oct, v)
+    def rasgueo(self, inst, ac, v, g='ador', oct=0, d=None, gap=0.035):
+        for t, dd, ns in ac:
+            for i, n in enumerate(sorted(ns)): self.pon(g, inst, t + i * gap / self.neg, d or dd, n + 12 * oct, v + self.arco(t) * 0.7 - i * 0.01)
+    def bajo(self, inst, ba, v, d=1.0, oct=0, corta=None): [self.pon('bajo', inst, t, corta or dd * d, n + 12 * oct, v + (0.05 if t % self.C < 0.01 else 0)) for t, dd, ns in ba for n in ns]
+    def golpes(self, inst, donde, v, cada=1, a=0, b=None, n=60, g='perc'): [self.pon(g, inst, c * self.C + x, 0.4, n, v, 0, True) for c in range(a, b or self.p['compases'], cada) for x in donde]
+    def raices(self): return [(t * self.C, r) for t, r, m in self.p['acordes']]
+    def raiz(self, t): return [r for q, r in self.raices() if q <= t + 0.01][-1]
+    def timbales(self, donde, v, cada=1, a=0): [self.pon('perc', 'timbal', c * self.C + x, 1.2, 41 + (self.raiz(c * self.C + x) - 41) % 12, v) for c in range(a, self.p['compases'], cada) for x in donde]
+    def redobles(self, compases, v): [self.pon('perc', 'redoble', c * self.C, self.C * 0.96, 41 + (self.raiz(c * self.C) - 41) % 12, v) for c in compases]
+    def corre(self, inst, ac, paso, v, oct=0, g='ador', dib=(0, 1, 2, 1), d=0.8):   # acordes deshechos en notas rápidas
+        for t, dd, ns in ac:
+            ns = sorted(ns); i = 0
+            while i * paso < dd - 1e-6: self.pon(g, inst, t + i * paso, paso * d, ns[dib[i % len(dib)] % len(ns)] + 12 * oct, v + (0.1 if i % len(dib) == 0 else 0) + self.arco(t) * 0.6); i += 1
+    def brillo(self, inst, compases, v, oct=2, n=5, paso=0.09, g='velo'):   # notas del acorde que suben y se pierden
+        for c in compases:
+            r = self.raiz(c * self.C); m = [q for q in self.p['acordes'] if q[0] <= c + 0.01][-1][2]; esc = [48 + (r - 48) % 12 + x + 12 * k for k in range(4) for x in (0, 3 if m else 4, 7)]
+            for i in range(n): self.pon(g, inst, c * self.C + i * paso / self.neg, 2, esc[i] + 12 * (oct - 1), v - i * 0.03)
+    def eco(self, inst, notas, v, atras, oct=1): self.canta(inst, [(t + atras, d, ns) for t, d, ns in notas], v, oct, 'velo')
 
-    # ---- voces
-    def frase(self, t):   # arco de cada frase de cuatro compases: crece y descansa
-        k = (t % (4 * self.C)) / (4 * self.C); return 7 * np.sin(np.pi * min(1, k * 1.15)) - 2
-    def melodia(self, inst, oct=0, vel=70, secciones=None, legato=0.97, bajo=None):
-        for t, d, n, s, c in self.mel:
-            if (secciones and s not in secciones): continue
-            if n < 60: self.pon(bajo or 'fagot', t, d * 0.8, n, vel + 6 + self.frase(t)); continue
-            self.pon(inst, t, d * legato, n + 12 * (oct + OCT.get(inst, 0)), vel + self.frase(t) + (3 if t % self.C == 0 else 0))
-    def voces(self, centro=62, n=3):
-        """Acordes enlazados: cada voz va a la nota del acorde más cercana."""
-        prev = None
-        for t, d, r, k in self.ac:
-            pcs = [(r + x) % 12 for x in (k if len(k) <= n else (k[1], k[3], k[2])[:n])]
-            pcs = (pcs + pcs)[:n]
-            if prev is None: v = sorted(min((p + 12 * o for o in range(3, 8)), key=lambda q: abs(q - centro + 5 - i * 4)) for i, p in enumerate(pcs))
-            else:
-                mejor = None
-                import itertools
-                for perm in itertools.permutations(pcs):
-                    q = [min((p + 12 * o for o in range(3, 8)), key=lambda z: abs(z - a) + 0.12 * abs(z - centro)) for p, a in zip(perm, prev)]
-                    if len(set(q)) < n: continue
-                    coste = sum(abs(a - b) for a, b in zip(q, prev))
-                    if mejor is None or coste < mejor[0]: mejor = (coste, q)
-                v = mejor[1] if mejor else prev
-            prev = v; yield t, d, r, k, sorted(v)
-    def fondo(self, inst, vel, centro=62, n=3):
-        for t, d, r, k, v in self.voces(centro, n):
-            for x in v: self.pon(inst, t, d * 1.04, x, vel + self.frase(t) * 0.6)
-    def contracanto(self, inst, vel, centro=57):
-        """Línea lenta de notas guía (terceras y séptimas), por grados cercanos."""
-        p = centro
-        for t, d, r, k in self.ac:
-            op = [(r + x) % 12 + 12 * o for x in (k[1], k[-1], k[0]) for o in range(3, 6)]; p = min(op, key=lambda q: abs(q - p) + 0.3 * abs(q - centro) + (0.8 if q == p else 0)); self.pon(inst, t, d * 0.98, p, vel + self.frase(t))
-    def arpegio(self, inst, vel, paso, base=48, dibujo=(0, 1, 2, 3, 4, 3, 2, 1)):
-        for t, d, r, k in self.ac:
-            b = base + (r - base) % 12; esc = [b + 12 * o + x for o in range(3) for x in k[:3]]; esc[1] = b + 7; esc[2] = b + 12; esc[3] = b + 12 + k[1]; esc[4] = b + 19; esc[5] = b + 24; esc[6] = b + 24 + k[1]
-            i = 0; x = 0
-            while x < d - 1e-6:
-                self.pon(inst, t + x, paso * 2.4, esc[dibujo[i % len(dibujo)]], vel + self.frase(t + x) * 0.5 + (4 if i == 0 else 0)); x += paso; i += 1
-    def bajo(self, inst, vel, golpes, oct=36):
-        for t, d, r, k in self.ac:
-            b = oct + (r - oct) % 12; b = b - 12 if b > oct + 8 else b
-            for g, x, l in golpes:
-                if g < d - 1e-6: self.pon(inst, t + g, l, b + x, vel + (5 if g == 0 else 0))
-    def acordes(self, inst, vel, golpes, largo=0.3, centro=62):
-        for t, d, r, k, v in self.voces(centro):
-            for g in golpes:
-                if g < d - 1e-6:
-                    for j, x in enumerate(v): self.pon(inst, t + g, largo, x, vel + self.frase(t) * 0.4, j * 0.008)
-    def ostinato(self, inst, vel, paso, centro=55):
-        for t, d, r, k, v in self.voces(centro):
-            i = 0; x = 0
-            while x < d - 1e-6: self.pon(inst, t + x, paso * 0.72, v[(0, 1, 2, 1)[i % 4]], vel + (9 if i % 4 == 0 else 0) + self.frase(t)); x += paso; i += 1
-    def percu(self, nota, vel, golpes, cada=1):
-        for c in range(0, self.compases, cada):
-            for g in golpes: self.pon('percusion', c * self.C + g, 0.2, nota, vel)
-    def timbal(self, vel, golpes):
-        for t, d, r, k in self.ac:
-            b = 41 + (r - 41) % 12
-            for g, x in golpes:
-                if g < d - 1e-6: self.pon('timbal', t + g, 0.5, b + x - (12 if b + x > 53 else 0), vel)
-    def glissando(self, vel=46):
-        """Arpa que sube al final de cada ocho compases."""
-        for c in range(7, self.compases, 8):
-            t0, d, r, k = [a for a in self.ac if a[0] <= c * self.C + 1e-6][-1]; esc = [12 * o + (r + x) % 12 for o in range(4, 8) for x in sorted((r + y) % 12 - r for y in (*k[:3], 2 if k[1] == 4 else 10))]; esc = sorted(set(esc)); ini = c * self.C + self.C * 0.5; p = self.C * 0.5 / len(esc)
-            for i, n in enumerate(esc): self.pon('arpa', ini + i * p, 1.2, n, vel + i * 0.8)
+def desarma(ac):   # quita la nota grave si el acorde tiene más de tres
+    return [(t, d, sorted(ns)[-3:]) for t, d, ns in ac]
 
-def orquestar(P):
-    if P.t['estilo'] == 'remate':
-        g = P.t['guia']; P.melodia(g, 0, 78); P.fondo('cuerda', 50 if g == 'celesta' else 38); P.bajo('contrabajo', 56, [(0, 0, 2.6)])
-        if g == 'celesta': P.melodia('trompa', 0, 62); P.arpegio('arpa', 60, 0.25, 50, (0, 1, 2, 3, 4, 5, 6, 5)); P.melodia('glock', 0, 46); P.timbal(54, [(0, 0)]); P.percu(81, 40, (0,))
-        else: P.arpegio('arpa', 40, 1, 45, (0, 2, 3)); P.contracanto('fagot', 52, 50)
-        return
-    T, n, C, u = P.t, P.n, P.C, P.u; g, s2, s3, f, e = T['guia'], T['segunda'], T['tercera'], T['fondo'], T['estilo']; m = C / 2
-    ligada = {'flauta', 'clarinete', 'oboe', 'trompa', 'chelo'}
-    if n == 0:   # tranquila: un solista, arpa y un colchón muy suave
-        P.melodia(g, 0, 66, ('A', 'A2')); P.melodia(s2, 0, 60, ('B',)); P.fondo(f, 44); P.glissando(38)
-        if g in ligada: P.melodia(s3 if s3 != 'arpa' else 'celesta', int(s3 in ('celesta', 'arpa')), 36, ('A2',))
-    elif n == 1:   # tensa: entra la orquesta pequeña y el pulso
-        P.melodia(g, 0, 72, ('A', 'A2')); P.melodia(s2, 0, 68, ('A2', 'B')); P.melodia(s3, int(s3 == 'celesta'), 44, ('B', 'A2')); P.fondo('cuerda', 52); P.contracanto('trompa' if g != 'trompa' else 'chelo', 54); P.glissando(46)
-    else:   # desesperada: cuerdas en semicorcheas, trémolo, timbales; la melodía, en octavas
-        P.melodia('marcato', 0, 78); P.melodia('flauta', 0, 62, bajo='trompa'); P.melodia('glock', 0, 44, ('A2', 'B')); P.fondo('tremolo', 66, 58); P.contracanto('trompa', 74, 55); P.ostinato('pizz', 64, 0.5 if C != 3 else 0.5); P.ostinato('marcato', 46, 0.25, 52)
-    fuerza = (0, 8, 16)[n]
-    if e == 'vals':
-        P.bajo('contrabajo' if n == 0 else 'pizz', 54 + fuerza, [(0, 0, 1.4)] if n < 2 else [(0, 0, 0.6), (2, 7, 0.4)])
-        P.arpegio('arpa', 46 + fuerza // 2, 0.5, dibujo=(0, 2, 3, 4, 3, 2))
-        if n: P.acordes('pizz', 40 + fuerza, (1, 2))
-    elif e == 'puntillas':
-        P.bajo('pizz', 58 + fuerza, [(0, 0, 0.4), (2, 7, 0.4)] if n < 2 else [(0, 0, 0.3), (1, 7, 0.3), (2, 12, 0.3), (3, 7, 0.3)]); P.acordes('pizz' if n else 'arpa', 38 + fuerza // 2, (1, 3))
-        if n == 0: P.arpegio('arpa', 34, 1, dibujo=(0, 2, 3, 4))
-        else: P.arpegio('arpa', 44, 0.5)
-    elif e == 'olas':
-        P.arpegio('arpa', 50 + fuerza // 2, 0.5, 41, (0, 1, 2, 3, 2, 1) if n == 0 else (0, 2, 3, 4, 3, 2)); P.bajo('contrabajo', 52 + fuerza, [(0, 0, 1.4), (1.5, 7, 1.4)] if n else [(0, 0, 2.8)])
-        if n: P.acordes('pizz', 42 + fuerza // 2, (1, 2.5))
-    elif e == 'abismo':
-        P.arpegio('arpa', 46 + fuerza // 2, 0.5, 40, (0, 1, 2, 3, 4, 3, 2, 1)); P.bajo('contrabajo', 54 + fuerza, [(0, 0, 3.8)] if n == 0 else [(0, 0, 1.6), (2, 7, 1.6)]); P.fondo('organo', 40 + fuerza, 50)
-    elif e == 'nieve':
-        P.arpegio('arpa', 40 + fuerza // 2, 0.5, 45); P.arpegio('celesta' if n else 'cristal', 30 + fuerza // 2, 0.5, 69, (4, 2, 3, 1, 4, 2, 3, 2)); P.bajo('contrabajo', 50 + fuerza, [(0, 0, 3.6)] if n == 0 else [(0, 0, 1.6), (2, 0, 1.6)])
-    elif e == 'bazar':
-        P.bajo('pizz', 58 + fuerza, [(0, 0, 0.6), (1.5, 7, 0.4), (2.5, 0, 0.4)]); P.arpegio('arpa', 48 + fuerza // 2, 0.5, 50, (0, 2, 1, 2, 3, 2, 1, 2)); P.percu(54, 26 + fuerza, (1, 3)); P.percu(64, 30 + fuerza, (0, 1.5, 2.5)); P.percu(63, 22 + fuerza, (0.5, 1, 3, 3.5))
-    elif e == 'paseo':
-        P.bajo('pizz', 56 + fuerza, [(0, 0, 0.5), (2, 7, 0.5)] if n < 2 else [(0, 0, 0.3), (1, 7, 0.3), (2, 12, 0.3), (3, 7, 0.3)]); P.acordes('arpa', 42 + fuerza // 2, (1, 3), 0.9)
-        if n: P.acordes('pizz', 38 + fuerza // 2, (0.5, 1.5, 2.5, 3.5))
-    if n >= 1: P.percu(81, 30 + n * 6, (0,), 2)                    # triángulo
-    if n == 1 and e not in ('abismo', 'nieve', 'bazar'): P.percu(82, 22, np.arange(0, C, 0.5))   # sonaja, casi un susurro
-    if n == 2:
-        P.timbal(66, [(0, 0), (m, 7)] if C != 3 else [(0, 0), (2, 7), (2.5, 7)]); P.percu(82, 34, np.arange(0, C, 0.5)); P.percu(36, 46, (0, m) if C != 3 else (0,))
-        for c in range(7, P.compases, 8):   # redoble que empuja a la frase siguiente
-            for i in range(int(C * 4)): P.pon('timbal', c * C + i / 4, 0.3, 41 + (P.ac[0][2] - 41) % 12, 34 + i * 34 / (C * 4))
-        P.percu(49, 30, (0,), 8)
+def biblioteca(A):
+    p, s = A.p, A.solo; m, ac, ba = p['mel'], p['ac'], p['ba']
+    A.canta('flautavib', s(m, 4, 12), 0.5); A.canta('oboe', s(m, 12, 21), 0.42); A.canta('violines', s(m, 21, 31), 0.4); A.canta('flauta', s(m, 21, 31), 0.4); A.canta('flautavib', s(m, 31), 0.5); A.canta('violines', s(m, 31), 0.32); A.canta('celesta', s(m, 12, 21), 0.3, 1, 'velo')
+    A.rasgueo('arpa', ac, 0.5); A.cuerdas([(t - 1, 3, n) for t, d, n in ac if (t - 1) % 3 == 0], 0.26); A.bajo('arpa', ba, 0.55); A.bajo('bajos', ba, 0.3)
+    A.cuerdas([(t - 1, 3, sorted(n)[-2:]) for t, d, n in s(ac, 0, 4) + s(ac, 21, 39) if (t - 1) % 3 == 0], 0.35, ('coro',), 'velo', 1); A.brillo('celesta', (0, 8, 21, 31), 0.3); A.golpes('lluvia', (0,), 0.3, a=0, b=1); A.golpes('triangulo', (0,), 0.3, 13, 4)
 
-def tocar(ruta, notas, seg, neg):
-    """notas: [(instrumento, segundo, duración, nota, fuerza)] -> audio estéreo."""
-    f = mido.MidiFile(ticks_per_beat=TPB); tr = mido.MidiTrack(); f.tracks.append(tr); k = TPB / neg; ms = [(0, mido.MetaMessage('set_tempo', tempo=int(neg * 1e6)))]; canales = {}
-    for inst, t, d, nota, vel in notas:
-        if inst not in canales:
-            c = canales[inst] = 9 if inst == 'percusion' else [x for x in range(16) if x != 9 and x not in canales.values()][0]; prog, vol, pan, rev = ORQ.get(inst, (0, 62, 64, 70))
-            ms += [(0, mido.Message('program_change', channel=c, program=prog))] * (c != 9) + [(0, mido.Message('control_change', channel=c, control=a, value=v)) for a, v in ((7, vol), (10, pan), (91, rev), (93, 6))]
-        c = canales[inst]; ms += [(t * k, mido.Message('note_on', channel=c, note=nota, velocity=vel)), ((t + d) * k, mido.Message('note_off', channel=c, note=nota))]
-    ms.sort(key=lambda x: (x[0], x[1].type == 'note_on')); ant = 0
-    for t, m in ms: tr.append(m.copy(time=int(t) - ant)); ant = int(t)
-    tr.append(mido.MetaMessage('end_of_track', time=int(4 * k)))
-    with tempfile.TemporaryDirectory() as d:
-        f.save(d + '/a.mid'); subprocess.run(['fluidsynth', '-q', '-ni', '-g', '0.5', '-r', str(SR), '-R', '1', '-C', '1', *sum((['-o', x] for x in ('synth.reverb.room-size=0.72', 'synth.reverb.level=0.62', 'synth.reverb.damp=0.35', 'synth.reverb.width=0.9', 'synth.polyphony=512')), []), '-F', d + '/a.wav', SF2, d + '/a.mid'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        y, _ = sf.read(d + '/a.wav')
-    y = np.vstack([y, np.zeros((max(0, int(seg * SR) - len(y)), 2))])[:int(seg * SR)]
-    y = sosfilt(butter(2, 45, 'high', fs=SR, output='sos'), y, axis=0); return 0.62 * sosfilt(butter(1, 5200, 'low', fs=SR, output='sos'), y, axis=0) + 0.38 * y   # agudos más dulces
+def caperucita(A):
+    p, s, n = A.p, A.solo, A.n; m, ac, ba = p['mel'], p['ac'], p['ba']; X = 0.32
+    niebla = [(k * 16, 16, [66, 71] if x == 'A' else [66, 73]) for k, x in enumerate(p['forma'])]
+    if n == 0:
+        A.canta('cpizz', s(m, 0, 16), 0.55, 0, corta=X); A.canta('fagotst', s(m, 0, 8), 0.4, 0, corta=X); A.canta('fagotst', s(m, 8, 16), 0.45, 0, corta=X); A.canta('vpizz', s(m, 16, 24), 0.55, 2, corta=X); A.canta('cpizz', s(m, 16, 32), 0.45, 0, corta=X); A.canta('oboe', s(m, 24, 32), 0.32, 2, corta=0.26); A.canta('vpizz', s(m, 24, 32), 0.5, 2, corta=X)
+        A.bajo('bpizz', [x for x in ba if x[0] % 2 == 0], 0.5, corta=0.6); A.rasgueo('apizz', s(ac, 16), 0.32, 'arm', d=0.3, gap=0.004); A.rasgueo('arpa', [x for x in s(ac, 0, 16) if x[0] % 4 == 3], 0.3, 'ador', 1); A.cuerdas(niebla, 0.25, ('vtrem',), 'velo', 1); A.cuerdas(niebla, 0.3, ('coro',), 'velo'); A.brillo('celesta', (3, 7, 11, 15, 19, 23, 27, 31), 0.34, 2, 4, 0.12, 'ador'); A.golpes('triangulo', (3,), 0.3, 4, 3); A.golpes('roce', (0,), 0.3, 16)
+    elif n == 1:
+        A.canta('cspic', s(m, 0, 16), 0.6, 0, corta=X); A.canta('fagotst', s(m, 0, 16), 0.5, 0, corta=X); A.canta('vspic', s(m, 8, 32), 0.55, 2, corta=X); A.canta('oboe', s(m, 16, 32), 0.4, 2, corta=0.26); A.canta('clarinete', s(m, 24, 32), 0.36, 1, corta=0.26); A.bajo('bpizz', ba, 0.6, corta=0.6); A.rasgueo('apizz', ac, 0.42, 'arm', d=0.3, gap=0.004); A.cuerdas(niebla, 0.36, ('vtrem',), 'velo', 1)
+        A.canta('trompa', [(k * 16 + 12, 4, [54, 59] if x == 'A' else [54, 58]) for k, x in enumerate(p['forma'])], 0.35, 0, 'velo'); A.timbales((0,), 0.35, 2); A.golpes('triangulo', (1, 3), 0.25, 1, 16); A.brillo('arpa', (7, 15, 23, 31), 0.4, 1, 8, 0.05, 'ador')
+    else:
+        A.canta('cspic', m, 0.8, 1, corta=X); A.canta('vspic', m, 0.8, 2, corta=X); A.canta('oboe', m, 0.5, 2, corta=0.26); A.canta('piccolo', s(m, 16, 32), 0.4, 3, corta=0.26); A.canta('trompa', s(m, 16, 32), 0.6, 1, corta=0.3); A.bajo('tuba', ba, 0.6, corta=0.6); A.bajo('cspic', ba, 0.8, corta=0.4, oct=1); A.rasgueo('trombon', ac, 0.55, 'arm', d=0.4, gap=0); A.rasgueo('aspic', ac, 0.7, 'arm', d=0.3, gap=0); A.cuerdas(niebla, 0.6, ('vtrem', 'atrem'), 'velo', 1); A.cuerdas(s(niebla, 16), 0.5, ('coroa',), 'velo')
+        A.timbales((0, 2), 0.6); A.timbales((3,), 0.4, 2, 1); A.golpes('plato', (0,), 0.5, 8, 7); A.golpes('caja', (1, 3), 0.4, 1, 16); A.golpes('bombo', (0,), 0.5, 4)
 
-def guardar(nombre, y, lufs=None, kbps=80, canales=2):
-    if lufs is not None: y = y * 10 ** ((lufs - pyloudnorm.Meter(SR).integrated_loudness(y)) / 20)
+def isla(A):
+    p, s, n = A.p, A.solo, A.n; m, ac, ba = p['mel'], p['ac'], p['ba']
+    def olas(inst, v, oct=0):
+        for (t, d, [b]), (_, _, ns) in zip(ba, ac):
+            for i, x in enumerate((b, sorted(ns)[0], sorted(ns)[1])): A.pon('ador', inst, t + i, 2.4, x + 12 * oct, v + (0.12 if i == 0 else 0) + A.arco(t))
+            if t % 6 == 3: A.pon('ador', inst, t + 1, 1.6, sorted(ns)[2] + 12 * oct, v - 0.05)
+    if n == 0:
+        A.canta('oboe', s(m, 0, 8), 0.42); A.canta('flauta', s(m, 8, 16), 0.5); A.canta('violin', s(m, 16, 24), 0.42); A.canta('flauta', s(m, 24, 32), 0.45); A.canta('oboe', s(m, 24, 32), 0.32); olas('arpa', 0.45); A.cuerdas(ac, 0.24); A.bajo('bajos', ba, 0.28); A.cuerdas(s(ac, 16), 0.34, ('coro',), 'velo'); A.golpes('roce', (0,), 0.4, 8); A.brillo('celesta', (7, 15, 23, 31), 0.3, 2, 5, 0.1); A.eco('celesta', s(m, 8, 16), 0.2, 0, 1)
+    elif n == 1:
+        A.canta('violines', s(m, 0, 16), 0.5); A.canta('oboe', s(m, 0, 16), 0.42); A.canta('trompa', s(m, 16, 32), 0.5, -1); A.canta('violines', s(m, 16, 32), 0.55); olas('arpa', 0.5); A.corre('vpizz', ac, 1, 0.42, 0, 'ador', (0, 1, 2)); A.cuerdas(ac, 0.36); A.bajo('bpizz', ba, 0.6, corta=2); A.bajo('chelos', ba, 0.35); A.cuerdas(ac, 0.36, ('coro',), 'velo'); A.timbales((0,), 0.32, 2); A.golpes('pandereta', (3,), 0.25)
+    else:
+        A.canta('violines', m, 0.75); A.canta('trompa', m, 0.7, -1); A.canta('flauta', m, 0.5, 1); A.canta('trombon', s(m, 16, 32), 0.5, -1); A.corre('aspic', ac, 1, 0.7, 0, 'ador', (0, 1, 2, 1, 2, 1)); A.corre('cspic', ac, 1, 0.7, -1, 'ador', (0, 2, 1)); A.cuerdas(ac, 0.6, ('ctrem', 'atrem', 'vtrem')); A.bajo('tuba', ba, 0.55, 0.8); A.bajo('cspic', ba, 0.8, corta=0.6); A.cuerdas(ac, 0.55, ('coroa',), 'velo'); A.timbales((0, 3), 0.55); A.timbales((5,), 0.4, 2, 1); A.golpes('plato', (0,), 0.5, 8, 7); A.golpes('bombo', (0,), 0.5, 2)
+
+def alicia(A):
+    p, s, n = A.p, A.solo, A.n; m, ac, ba, ar = p['mel'], p['ac'], p['ba'], p['ar']
+    if n == 0:
+        A.canta('arpa', ar, 0.45, 0, 'ador', 1.6); A.canta('celesta', s(ar, 0, 2) + s(ar, 16, 18), 0.32, 1, 'ador'); A.canta('flauta', s(m, 2, 10), 0.48); A.canta('clarinete', s(m, 10, 16), 0.45); A.canta('violines', s(m, 14, 26), 0.42); A.canta('flautavib', s(m, 16, 26), 0.45); A.cuerdas(ac, 0.24); A.bajo('bajos', ba, 0.26); A.cuerdas(desarma(s(ac, 0, 2) + s(ac, 16)), 0.34, ('coro',), 'velo'); A.eco('celesta', s(m, 5, 10), 0.26, 0, 1); A.golpes('lluvia', (0,), 0.3, 16); A.golpes('triangulo', (0,), 0.3, 8, 5)
+    elif n == 1:
+        A.canta('arpa', ar, 0.5, 0, 'ador', 1.4); A.canta('vpizz', [x for x in ar if x[2][0] > 55], 0.42, 0, 'ador', corta=0.4); A.canta('clarinete', m, 0.5); A.canta('violines', m, 0.5); A.canta('oboe', s(m, 12, 26), 0.42); A.cuerdas(ac, 0.36); A.bajo('bpizz', ba, 0.6, corta=1); A.bajo('chelos', ba, 0.34); A.cuerdas(desarma(ac), 0.36, ('coro',), 'velo'); A.eco('glock', s(m, 5, 10), 0.24, 0, 1); A.golpes('triangulo', (0, 2), 0.3); A.timbales((0,), 0.3, 2)
+    else:
+        A.canta('marimba', ar, 0.6, 0, 'ador', corta=0.4); A.canta('aspic', ar, 0.6, 0, 'ador', corta=0.3); A.canta('violines', m, 0.75, 0); A.canta('flauta', m, 0.55, 1); A.canta('trompa', m, 0.55, -1); A.canta('xilofono', s(m, 5, 16), 0.35, 1, 'velo'); A.cuerdas(ac, 0.6, ('ctrem', 'atrem', 'vtrem')); A.bajo('tuba', ba, 0.5, 0.8); A.bajo('cspic', [(t + x, 0.5, ns) for t, d, ns in ba for x in np.arange(0, d, 0.5)], 0.7, corta=0.4, oct=1); A.cuerdas(desarma(ac), 0.5, ('coroa',), 'velo'); A.timbales((0, 2), 0.5); A.golpes('plato', (0,), 0.5, 8, 7); A.golpes('caja', (1, 3), 0.35)
+
+def leguas(A):
+    p, s, n = A.p, A.solo, A.n; m, ac, ba, ar = p['mel'], p['ac'], p['ba'], p['ar']; coro = [(t, d, sorted(x)[-2:]) for t, d, x in ac]
+    if n == 0:
+        A.canta('arpa', ar, 0.42, 0, 'ador', 2.2); A.canta('trompa', s(m, 4, 15), 0.42); A.canta('clarinete', s(m, 4, 9), 0.3); A.canta('clarinete', s(m, 14, 22), 0.46); A.canta('chelos', s(m, 21, 23), 0.45); A.canta('violines', s(m, 23, 28), 0.36); A.canta('trompa', s(m, 23, 28), 0.36); A.cuerdas(ac, 0.2, ('violas', 'violas', 'violines')); A.bajo('bajos', ba, 0.4); A.bajo('chelos', ba, 0.36, oct=1); A.cuerdas(coro, 0.4, ('coro',), 'velo'); A.golpes('gong', (0,), 0.15, 14); A.brillo('vibra', (0, 8, 14, 22), 0.3, 2, 4, 0.22); A.golpes('roce', (0,), 0.3, 9, 4)
+    elif n == 1:
+        A.canta('arpa', ar, 0.45, 0, 'ador', 1.8); A.canta('apizz', ar, 0.45, 0, 'ador', corta=0.4); A.canta('violines', m, 0.5); A.canta('trompa', m, 0.45); A.canta('oboe', s(m, 14, 28), 0.35); A.cuerdas(ac, 0.34, ('ctrem', 'atrem', 'vtrem')); A.bajo('bajos', ba, 0.5); A.bajo('chelos', ba, 0.45, oct=1); A.cuerdas(coro, 0.42, ('coro',), 'velo'); A.timbales((0,), 0.34, 2); A.golpes('gong', (0,), 0.2, 14)
+    else:
+        A.canta('aspic', ar, 0.7, 0, 'ador', corta=0.3); A.canta('vspic', ar, 0.6, 1, 'ador', corta=0.3); A.canta('violines', m, 0.8, 0); A.canta('trompa', m, 0.7); A.canta('trombon', m, 0.55, -1); A.canta('flauta', m, 0.45, 1); A.cuerdas(ac, 0.6, ('ctrem', 'atrem', 'vtrem')); A.bajo('tuba', ba, 0.6); A.bajo('ctrem', ba, 0.6, oct=1); A.cuerdas(coro, 0.6, ('coroa',), 'velo'); A.cuerdas(ac, 0.4, ('organo',), 'velo'); A.timbales((0, 2, 3), 0.55); A.redobles(range(7, 28, 8), 0.4); A.golpes('plato', (0,), 0.5, 8, 7); A.golpes('gong', (0,), 0.5, 14)
+
+def nieves(A):
+    p, s, n = A.p, A.solo, A.n; m, ac, ba, v2 = p['mel'], p['ac'], p['ba'], p['v2']
+    if n == 0:
+        A.canta('celesta', m, 0.45, 1, liga=1.6); A.canta('arpa', m, 0.4, 0, liga=1.6); A.canta('musica', s(m, 40, 48), 0.3, 1); A.canta('violin', s(v2, 4, 12), 0.34); A.canta('clarinete', s(v2, 12, 28), 0.42); A.canta('flautavib', s(v2, 28, 44), 0.42); A.cuerdas(s(ac, 4), 0.24); A.bajo('bajos', s(ba, 8), 0.3); A.rasgueo('arpa', [(t, d, x) for t, d, x in s(ac, 8) if t % 6 == 0], 0.32); A.cuerdas(s(ac, 0, 4) + s(ac, 12), 0.4, ('coro',), 'velo'); A.golpes('cascabel', (0,), 0.25, 4, 4); A.golpes('triangulo', (0,), 0.3, 8); A.golpes('lluvia', (0,), 0.3, 24)
+    elif n == 1:
+        A.canta('vpizz', m, 0.55, 0, corta=0.4); A.canta('celesta', m, 0.4, 1); A.canta('clarinete', m, 0.36); A.canta('violines', s(v2, 4), 0.5); A.canta('trompa', s(v2, 12, 44), 0.42, -1); A.cuerdas(ac, 0.36); A.bajo('bpizz', [(t + x, 1, ns) for t, d, ns in ba for x in (0, 2)], 0.55, corta=0.8); A.bajo('chelos', ba, 0.36, oct=0); A.cuerdas(s(ac, 4), 0.4, ('coro',), 'velo'); A.golpes('cascabel', (0, 1, 2), 0.22); A.timbales((0,), 0.34, 2)
+    else:
+        A.canta('vspic', m, 0.8, 1, corta=0.4); A.canta('aspic', m, 0.75, 0, corta=0.4); A.canta('glock', m, 0.4, 1); A.canta('oboe', m, 0.45, 0, corta=0.35); A.canta('trompa', s(v2, 4), 0.7, 0); A.canta('violines', s(v2, 4), 0.7, 1); A.cuerdas(ac, 0.6, ('ctrem', 'atrem', 'vtrem')); A.bajo('tuba', ba, 0.6, 0.8); A.bajo('cspic', [(t + x, 0.5, ns) for t, d, ns in ba for x in (0, 1, 1.5, 2)], 0.75, corta=0.4, oct=1); A.cuerdas(s(ac, 4), 0.6, ('coroa',), 'velo'); A.timbales((0, 1, 2), 0.5); A.golpes('plato', (0,), 0.5, 8, 7); A.golpes('bombo', (0,), 0.5, 2); A.golpes('cascabel', (0, 1, 2), 0.35)
+
+def noches(A):
+    p, s, n = A.p, A.solo, A.n; m, ac, ba = p['mel'], p['ac'], p['ba']; pedal = [(t, d, [x[0] + 12]) for t, d, x in ba]; largo = [(t, 4, x) for t, d, x in ac if t % 4 == 1]; largo = [(t - 1, 4, x) for t, _, x in largo]
+    if n == 0:
+        A.canta('oboe', s(m, 0, 9), 0.46); A.canta('clarinete', s(m, 9, 13), 0.44, 0); A.canta('violin', s(m, 13, 19), 0.42); A.canta('flautavib', s(m, 19, 23), 0.46); A.canta('oboe', s(m, 23, 27), 0.42); A.canta('flauta', s(m, 23, 27), 0.3, 0); A.rasgueo('arpa', ac, 0.45, 'ador', 0, 1.6, 0.045); A.bajo('arpa', ba, 0.55); A.bajo('bajos', ba, 0.34); A.cuerdas(largo, 0.22, ('violas',)); A.cuerdas(largo, 0.4, ('coro',), 'velo'); A.cuerdas([(t, d, [x[0] + 24]) for t, d, x in pedal], 0.2, ('vtrem',), 'velo'); A.golpes('pandereta', (0,), 0.2, 9); A.golpes('gong', (0,), 0.12, 27); A.brillo('celesta', (8, 12, 18, 22), 0.3, 2, 6, 0.08, 'ador'); A.golpes('lluvia', (2,), 0.3, 13)
+    elif n == 1:
+        A.canta('oboe', m, 0.5); A.canta('violines', m, 0.5); A.canta('clarinete', m, 0.4, -1); A.rasgueo('arpa', ac, 0.5, 'ador', 0, 1.4, 0.03); A.bajo('bpizz', [(t + x, 1, ns) for t, d, ns in ba for x in (0, 1.5, 3)], 0.6, corta=0.9); A.bajo('chelos', ba, 0.4, oct=1); A.cuerdas(largo, 0.34, ('atrem',)); A.cuerdas(largo, 0.4, ('coro',), 'velo'); A.golpes('bombo', (0, 2.5), 0.25); A.golpes('pandereta', (1, 2, 3.5), 0.25); A.golpes('madera', (1.5, 3), 0.3)
+    else:
+        A.canta('violines', m, 0.8, 0); A.canta('oboe', m, 0.6); A.canta('trompa', m, 0.65, -1); A.canta('piccolo', m, 0.35, 1); A.corre('aspic', largo, 0.5, 0.65, 0, 'ador', (0, 2, 1, 2)); A.corre('arpa', largo, 0.25, 0.4, 0, 'ador', (0, 1, 2, 1)); A.bajo('tuba', ba, 0.6, 0.8); A.bajo('cspic', [(t + x, 0.5, ns) for t, d, ns in ba for x in (0, 1, 1.5, 2.5, 3)], 0.8, corta=0.4, oct=1); A.cuerdas(largo, 0.6, ('ctrem', 'atrem', 'vtrem')); A.cuerdas(largo, 0.55, ('coroa',), 'velo'); A.golpes('bombo', (0, 2.5), 0.55); A.timbales((0, 2.5), 0.5); A.golpes('pandereta', (1, 1.5, 2, 3, 3.5), 0.4); A.golpes('caja', (1, 3), 0.35); A.golpes('plato', (0,), 0.5, 9, 8)
+
+def oz(A):
+    p, s, n = A.p, A.solo, A.n; m, ac, ba, e, i, me = p['mel'], p['ac'], p['ba'], p['eco'], p['intro'], p['metal']; metal = ('tuba', 'trombon', 'trombon', 'trompa', 'trompa')
+    A.cuerdas(me, (0.28, 0.4, 0.55)[n], metal, 'mel'); A.canta('violines' if n else 'violin', i, 0.3 + 0.12 * n)
+    if n == 0:
+        A.canta('oboe', s(m, 6, 10), 0.46); A.canta('clarinete', s(m, 10, 14), 0.44); A.canta('violines', s(m, 10, 14), 0.3); A.canta('oboe', s(m, 14, 18), 0.46); A.canta('trompa', e, 0.36, -1); A.canta('flautavib', e, 0.4); A.cuerdas(ac, 0.24); A.bajo('bajos', ba, 0.3); A.rasgueo('arpa', ac, 0.42, 'ador', 0, 3, 0.06); A.bajo('arpa', ba, 0.5); A.cuerdas(s(ac, 10), 0.38, ('coro',), 'velo'); A.brillo('celesta', (6, 10, 14, 18), 0.32, 2, 5, 0.11, 'velo'); A.golpes('roce', (0,), 0.3, 10); A.golpes('gong', (0,), 0.1, 20); A.golpes('lluvia', (0,), 0.3, 8, 6)
+    elif n == 1:
+        A.canta('violines', s(m, 6), 0.5); A.canta('oboe', s(m, 6), 0.42); A.canta('trompa', s(m, 10, 14), 0.45, -1); A.canta('clarinete', e, 0.45); A.canta('flauta', e, 0.45); A.cuerdas(ac, 0.36); A.corre('apizz', ac, 0.5, 0.42, 0, 'ador', (0, 1, 2, 1)); A.corre('arpa', ac, 0.5, 0.4, 1, 'ador', (0, 1, 2, 1)); A.bajo('bpizz', ba, 0.6, corta=1); A.bajo('chelos', ba, 0.36); A.cuerdas(ac, 0.4, ('coro',), 'velo'); A.redobles((0, 1, 2, 3), 0.25); A.timbales((0,), 0.32, 1, 4)
+    else:
+        A.canta('trompa', s(m, 6), 0.75); A.canta('violines', s(m, 6), 0.75, 1); A.canta('trombon', s(m, 14), 0.55, -1); A.canta('violines', e, 0.75, 1); A.canta('trompa', e, 0.7); A.corre('vspic', ac, 0.25, 0.65, 1, 'ador', (0, 1, 2, 1)); A.corre('aspic', ac, 0.25, 0.65, 0, 'ador', (2, 1, 0, 1)); A.corre('cspic', ac, 0.5, 0.7, -1, 'ador', (0, 2)); A.cuerdas(ac, 0.6, ('ctrem', 'atrem', 'vtrem')); A.bajo('tuba', ba, 0.6); A.bajo('ctrem', ba, 0.6, oct=1); A.cuerdas(ac, 0.55, ('coroa',), 'velo'); A.cuerdas(me, 0.6, ('ctrem', 'atrem', 'vtrem')); A.redobles((0, 1, 2, 3, 9, 13, 17), 0.4); A.timbales((0, 2, 3), 0.5, 1, 4); A.golpes('plato', (0,), 0.5, 4, 3); A.golpes('bombo', (0,), 0.5, 2, 4)
+
+def polilla(A):
+    p, s, n = A.p, A.solo, A.n; m, ac, ba, ar = p['mel'], p['ac'], p['ba'], p['ar']
+    if n == 0:
+        A.canta('flauta', s(m, 1, 5), 0.5); A.canta('flautavib', s(m, 5, 9), 0.48); A.canta('clarinete', s(m, 9, 13), 0.42, 0); A.canta('flauta', s(m, 9, 13), 0.42); A.canta('violines', s(m, 13, 17), 0.42); A.canta('oboe', s(m, 17, 21), 0.42); A.canta('flautavib', s(m, 21, 25), 0.48); A.canta('cpizz', ar, 0.42, 0, 'ador', corta=0.5); A.canta('arpa', ar, 0.42, 0, 'ador', 1.5); A.cuerdas(ac, 0.2); A.bajo('bajos', ba, 0.28); A.cuerdas(s(ac, 0, 5) + s(ac, 13), 0.4, ('coro',), 'velo'); A.eco('musica', s(m, 5, 9) + s(m, 17, 21), 0.28, 0, 1); A.golpes('triangulo', (0,), 0.3, 4, 1); A.golpes('lluvia', (0,), 0.3, 25)
+    elif n == 1:
+        A.canta('flauta', s(m, 0, 13), 0.5); A.canta('violines', m, 0.48); A.canta('oboe', s(m, 9, 25), 0.42); A.canta('cpizz', ar, 0.5, 0, 'ador', corta=0.5); A.canta('apizz', ar, 0.42, 1, 'ador', corta=0.4); A.canta('arpa', ar, 0.4, 1, 'ador', 1.2); A.cuerdas(ac, 0.36); A.bajo('bpizz', ba, 0.55, corta=0.9); A.bajo('chelos', ba, 0.34); A.cuerdas(ac, 0.4, ('coro',), 'velo'); A.eco('celesta', s(m, 5, 13), 0.25, 0, 1); A.timbales((0,), 0.32, 2); A.golpes('madera', (1, 3), 0.22)
+    else:
+        A.canta('violines', m, 0.8, 0); A.canta('trompa', m, 0.7, 0); A.canta('flauta', m, 0.5, 1); A.canta('oboe', m, 0.5); A.canta('cspic', ar, 0.7, 0, 'ador', corta=0.4); A.canta('aspic', ar, 0.6, 1, 'ador', corta=0.35); A.cuerdas(ac, 0.6, ('ctrem', 'atrem', 'vtrem')); A.bajo('tuba', ba, 0.55, 0.8); A.bajo('bpizz', ba, 0.8, corta=0.8); A.cuerdas(ac, 0.55, ('coroa',), 'velo'); A.cuerdas(ac, 0.35, ('organo',), 'velo'); A.timbales((0, 2, 3.5), 0.5); A.golpes('plato', (0,), 0.5, 8, 7); A.golpes('caja', (1, 3), 0.35); A.golpes('bombo', (0,), 0.5, 2)
+
+# ------------------------------------------------------------ remates cortos de final de nivel
+def remate(gana):
+    az = random.Random(3); ev = []; pon = lambda i, t, d, n, v, c=0.0: ev.append((i, t + az.gauss(0, 0.006), d, n, v, c))
+    if gana:   # amanece: el arpa sube, las cuerdas abren un acorde de re y la celesta se queda arriba
+        for k, n in enumerate((50, 57, 62, 66, 69, 74, 78, 81, 86, 90)): pon('arpa', 0.05 + k * 0.07, 3, n, 0.6 - k * 0.012)
+        for t, d, ch, b in ((0.0, 1.5, (59, 62, 67, 74), 43), (1.5, 1.0, (61, 64, 69, 73), 45), (2.5, 3.0, (57, 62, 66, 78), 38)):
+            for n, i in zip(ch, ('violas', 'violas', 'violines', 'violines')): pon(i, t, d + 0.1, n, 0.5)
+            pon('bajos', t, d, b, 0.5); pon('chelos', t, d, b + 12, 0.5); [pon('coro', t, d, n, 0.4) for n in ch[1:]]
+        for t, d, n in ((0.0, 0.75, 74), (0.75, 0.75, 79), (1.5, 0.5, 78), (2.0, 0.5, 76), (2.5, 2.6, 81)): pon('flautavib', t, d + 0.05, n, 0.6); pon('trompa', t, d + 0.05, n - 12, 0.45); pon('celesta', t, d, n + 12, 0.4)
+        pon('timbal', 2.5, 2, 50, 0.4); pon('triangulo', 2.5, 2, 60, 0.4); pon('lluvia', 2.3, 3, 60, 0.4); [pon('celesta', 3.2 + k * 0.16, 1.6, n, 0.34 - k * 0.03) for k, n in enumerate((86, 90, 93, 98 - 2))]
+        return tocar(ev, 8.4, az, False)
+    # se cierra el libro: baja el clarinete y las cuerdas se apagan en menor, con una luz al final
+    for t, d, n in ((0, 0.8, 69), (0.8, 0.8, 65), (1.6, 1.0, 64), (2.6, 2.8, 62)): pon('clarinete', t, d + 0.05, n, 0.45); pon('chelos', t, d + 0.05, n - 12, 0.4)
+    for t, d, ch, b in ((0, 1.6, (53, 57, 62), 38), (1.6, 1.0, (52, 55, 61), 45), (2.6, 3.0, (53, 57, 62), 38)): [pon('violas', t, d + 0.1, n, 0.3) for n in ch]; pon('bajos', t, d, b, 0.4); [pon('coro', t, d, n + 12, 0.34) for n in ch]
+    for k, n in enumerate((62, 65, 69, 74)): pon('arpa', 2.7 + k * 0.17, 3, n, 0.4 - k * 0.04)
+    pon('timbal', 2.6, 2, 50, 0.25); pon('celesta', 4.1, 2, 81, 0.3); pon('celesta', 4.45, 2, 86, 0.26); return tocar(ev, 8.4, az, False)
+
+def limpia(y): y = sosfilt(butter(2, 32, 'high', fs=SR, output='sos'), y, axis=0); return y + 0.16 * sosfilt(butter(1, 3500, 'high', fs=SR, output='sos'), y, axis=0)
+def suena(y): return pyloudnorm.Meter(SR).integrated_loudness(y)
+def guardar(nombre, y, lufs=None, kbps=88, canales=2):
+    if lufs is not None: y = y * 10 ** ((lufs - suena(y)) / 20)
     pico = np.abs(y).max()
-    if pico > 0.6: y = np.tanh(y / 0.6 * 0.9) / np.tanh(0.9 * pico / 0.6) * 0.6
+    if pico > 0.6: y = np.where(np.abs(y) > 0.45, np.sign(y) * (0.45 + 0.2 * np.tanh((np.abs(y) - 0.45) / 0.2)), y)
     os.makedirs(SALIDA, exist_ok=True)
     with tempfile.TemporaryDirectory() as d: sf.write(d + '/a.wav', y, SR); subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', d + '/a.wav', '-ar', '32000', '-ac', str(canales), '-c:a', 'libmp3lame', '-b:a', f'{kbps}k', os.path.join(SALIDA, nombre + '.mp3')], check=True)
 
-def grabar(nombre, nivel):
-    T = TEMAS.get(nombre) or REMATES[nombre]; P = Partitura(T, nivel, random.Random(f'{nombre}{nivel}')); orquestar(P); neg = 60 / (T['bpm'] * VEL[nivel] * (1.5 if T.get('unidad') else 1)); L = P.largo * neg
-    if nombre in REMATES: guardar(nombre, tocar(nombre, [(i, t * neg + 0.03, d * neg, n, v) for i, l in P.ev.items() for t, d, n, v in l], L + 2.2, neg), -23); return None
-    # tres vueltas: se corta la del medio, que ya trae la cola de la anterior
-    sube = lambda i: 0 if i == 'percusion' else SUBE[nivel]
-    y = tocar(nombre, [(i, max(0, (t + v * P.largo + 1) * neg), d * neg, n + sube(i), f) for i, l in P.ev.items() for v in range(3) for t, d, n, f in l], 3 * L + 3 * neg, neg)
-    i = round((neg + L - PRE) * SR); n = round((L + 2 * PRE) * SR); y = y[i:i + n].copy(); a = round(PRE * SR); b = a + round(L * SR); h, m = round(0.07 * SR), round(0.08 * SR)   # costura
-    r = np.sin(np.linspace(0, np.pi / 2, m))[:, None] ** 2; y[b - h - m:b - h] = y[b - h - m:b - h] * (1 - r) + y[a - h - m:a - h] * r; q = len(y) - (b - h); y[b - h:] = y[a - h:a - h + q]
-    guardar(f'{nombre}{nivel}', y, LUFS[nivel]); return dict(tema=nombre, nivel=nivel, compas=round(P.C * neg, 5), compases=P.compases)
+def grabar(tema, n):
+    A = Arreglo(tema, n); globals()[tema](A); L = A.L * A.neg; pistas = {g: tocar(ev, L, A.az) for g, ev in A.ev.items()}; base = suena(pistas['mel']); y = 0
+    for g, x in pistas.items(): s = suena(x); y = y + x * (10 ** ((base + MEZCLA[g][n] - s) / 20) if np.isfinite(s) else 0)
+    N = len(y); y = np.concatenate([y, y, y[:SR]]); y = limpia(y)[N - round(PRE * SR):]; guardar(f'{tema}{n}', y[:round((L + 2 * PRE) * SR)], LUFS[n]); return dict(tema=tema, nivel=n, compas=round(A.C * A.neg, 5), compases=A.p['compases'], acordes=[[round(t, 3), r, m] for t, r, m in A.p['acordes']])
 
-TOQUES = [(i, n) for i, l in dict(arpa=range(48, 97, 4), celesta=range(60, 97, 4), glock=range(72, 93, 4), pizz=range(36, 61, 4), fagot=range(36, 57, 4), trompa=range(48, 69, 4), timbal=(41, 46, 51)).items() for n in l] + [('percusion', n) for n in (76, 77, 82, 81, 70)]
-PASO = 1.6
-def toques(_=0):
-    y = tocar('toques', [(i, k * PASO + 0.05, 0.9, n, 92) for k, (i, n) in enumerate(TOQUES)], len(TOQUES) * PASO, 0.5); s = round(PASO * SR)
-    for k in range(len(TOQUES)): z = y[k * s:(k + 1) * s]; z *= 0.5 / max(1e-4, np.abs(z).max()); z[-4000:] *= np.linspace(1, 0, 4000)[:, None]   # todas igual de fuertes y con final suave
+TOQUES = [(i, n) for i, l in dict(arpa=range(48, 97, 4), celesta=range(60, 97, 4), glock=range(80, 101, 4), fagot=range(43, 60, 4), trompa=range(48, 69, 4), timbal=(41, 46, 50)).items() for n in l] + [('percusion', n) for n in (76, 77, 82, 81, 70)]; PASO = 1.6
+def toques():
+    az = random.Random(5); s = round(PASO * SR); y = np.zeros((len(TOQUES) * s, 2)); de = {76: 'clave', 77: 'madera', 82: 'cascabel', 81: 'triangulo', 70: 'pandereta'}
+    for k, (i, n) in enumerate(TOQUES): z = tocar([(de[n] if i == 'percusion' else i, 0.05, 0.9, n, 0.6, 0)], 1.55, az, False, 0.35)[:s]; z = z * 0.5 / max(1e-4, np.abs(z).max()); z[-4000:] *= np.linspace(1, 0, 4000)[:, None]; y[k * s:k * s + len(z)] = z
     guardar('toques', y, None, 64, 1)
 
+def tarea(q):
+    if q == 'toques': return toques()
+    if q in ('gana', 'pierde'): return guardar(q, limpia(remate(q == 'gana')), -22)
+    return grabar(q[:-1], int(q[-1]))
 if __name__ == '__main__':
     from concurrent.futures import ProcessPoolExecutor
-    quien = sys.argv[1:] or [*TEMAS, *REMATES, 'toques']
-    with ProcessPoolExecutor(4) as ex:
-        otro = ex.submit(toques) if 'toques' in quien else None
-        r = [ex.submit(grabar, q, n) for q in quien if q != 'toques' for n in (TEMAS.get(q, {}).get('solo', (0, 1, 2)) if q in TEMAS else (0,))]; r = [x.result() for x in r]; otro and otro.result()
-    ruta = os.path.join(AQUI, '..', 'js', 'partitura.js'); ficha = {}
-    if os.path.exists(ruta): ficha = json.loads(re.search(r'FICHA = (.*);', open(ruta).read())[1])
-    for x in filter(None, r):
-        T = TEMAS[x['tema']]; C = T['pulso'] * T.get('unidad', 1); f = ficha.setdefault(x['tema'], {}); f['compases'] = x['compases']; f.setdefault('compas', [0, 0, 0])[x['nivel']] = x['compas']
-        f['acordes'] = [[round(a[0] / C, 3), a[2], int(a[3][1] == 3)] for a in Partitura(T, 0, random.Random(1)).ac]
+    todo = [f'{k}{n}' for k, (_, b) in TEMAS.items() for n in range(len(b))] + ['gana', 'pierde', 'toques']; quien = [q for q in todo if not sys.argv[1:] or q in sys.argv[1:] or q[:-1] in sys.argv[1:]]; orquesta.banco(); orquesta.sala()
+    with ProcessPoolExecutor(4, max_tasks_per_child=3) as ex: r = [x for x in ex.map(tarea, quien) if x]
+    ruta = os.path.join(AQUI, '..', 'js', 'partitura.js'); vieja = json.loads(re.search(r'FICHA = (.*);', open(ruta).read())[1]) if os.path.exists(ruta) else {}; ficha = {k: vieja.get(k, {}) for k in TEMAS}
+    for x in r: f = ficha[x['tema']]; f['compases'] = x['compases']; f.setdefault('compas', [0, 0, 0])[x['nivel']] = x['compas']; f['acordes'] = x['acordes']
     with open(ruta, 'w') as s: s.write('// Lo escribe musica/componer.py: compases, segundos por compás en cada versión y acordes [compás, raíz, menor] de cada tema.\n' + f'export const PRE = {PRE};\nexport const FICHA = {json.dumps(ficha, separators=(",", ":"))};\n' + f'export const PASO = {PASO};\nexport const TOQUES = {json.dumps(TOQUES, separators=(",", ":"))};\n')
+    print('grabado:', ' '.join(quien))
