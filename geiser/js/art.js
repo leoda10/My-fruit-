@@ -1,12 +1,12 @@
-// Piezas sueltas de las pantallas: fondo marino, papel, estrellas, candado y retratos. Los personajes están en reparto.js.
-import { bake, dither, DARK } from './pixel.js';
+// Piezas sueltas de las pantallas: fondo marino, papel, estrellas y retratos. Los personajes están en reparto.js.
+import { bake, dither, DARK, fotograma } from './pixel.js';
 import { P, cel, line, dot, fill } from './trazo.js';
 import { CAST } from './reparto.js';
 
 const store = new Map();
 const keep = (key, f) => { if (!store.has(key)) store.set(key, f()); return store.get(key); };
 /** Personaje de cuerpo entero en n×n. */
-export const retrato = (id, n, mood) => keep('r' + id + n + mood, () => bake(n, n, (g) => { g.scale(n / 116, n / 116); g.translate(8, 16); CAST[id](g, mood); }, '#fff4d8'));
+export const retrato = (id, n, acto) => keep('r' + id + n + acto, () => { const c = document.createElement('canvas'), k = n / 122; c.width = c.height = n; const [im, x, y] = fotograma(Math.ceil(n * 1.3), Math.ceil(n * 1.3), (g) => { g.scale(k, k); g.translate(26, 38); CAST[id](g, acto, acto === 'alegre' ? 0.44 : 0.1); }); c.getContext('2d').drawImage(im, x - Math.round(15 * k), y - Math.round(14 * k)); return c; });
 
 /** Decorado submarino, detrás del pozo. r: azar con semilla. */
 export function seabed(kind, w, h, r) {
@@ -27,4 +27,3 @@ export function seabed(kind, w, h, r) {
 export function paper(g, x, y, w, h) { g.fillStyle = DARK; g.fillRect(x, y, w, h); dither(g, x + 1, y + 1, w - 2, h - 2, ['#fff8e0', '#f8e8c0', '#e8d0a0'], 5); g.fillStyle = '#c8a878'; g.fillRect(x + 3, y + 3, w - 6, 1); g.fillRect(x + 3, y + h - 4, w - 6, 1); g.fillRect(x + 3, y + 3, 1, h - 6); g.fillRect(x + w - 4, y + 3, 1, h - 6); }
 /** Tres estrellas; n encendidas. */
 export function stars(g, x, y, n, of = 3) { for (let i = 0; i < of; i++) { const on = i < n; g.drawImage(keep('s' + on, () => bake(11, 11, (q) => { q.translate(5.5, 5.9); const p = new Path2D(); for (let j = 0; j < 10; j++) { const a = (j * Math.PI) / 5 - Math.PI / 2, d = j % 2 ? 2.1 : 4.6; p.lineTo(Math.cos(a) * d, Math.sin(a) * d); } q.fillStyle = on ? '#ffd020' : '#887868'; q.fill(p); }, DARK)), x + i * 10, y); } }
-export const lock = () => keep('k', () => bake(13, 14, (g) => { g.lineWidth = 2; g.strokeStyle = '#e0e8f0'; g.stroke(P('M4 7V4.5Q4 2 6.5 2Q9 2 9 4.5V7')); fill(g, 'M2 6H11V12.4H2Z', '#ffc828'); fill(g, 'M6 8H7.4V11H6Z', DARK); }, DARK));

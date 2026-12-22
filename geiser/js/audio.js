@@ -97,9 +97,11 @@ const FX = {
   grab: () => note('percusion', 77, 0.1, 0, 0.15), swap: () => note('percusion', 76, 0.07, 0, 0.12), stuck: () => note('percusion', 77, 0.2, 0, 0.2), land: () => note('percusion', 70, 0.05, 0, 0.1),
   ignite: (n) => { run('arpa', seq(4, Math.min(5, n - 1)), 0.05, 0.5, 0.9); if (n > 1) note('celesta', deg(3 + Math.min(4, n), 72), 0.4, 0.2, 1); air(0.12, 500, 2400, 0.35); },
   launch: (n) => run('celesta', seq(Math.min(4, n), 2), 0.06, 0.26, 0.7, 72), touchdown: () => { note('timbal', deg(0, 40), 0.26, 0, 0.7); air(0.08, 900, 300, 0.25); }, special: () => run('arpa', seq(7), 0.04, 0.42, 1),
-  power: () => { run('arpa', seq(10), 0.045, 0.45, 1.2, 48); run('celesta', seq(4, 3), 0.09, 0.3, 1, 72); }, ready: () => { note('glock', deg(1, 84), 0.26, 0, 0.9); note('glock', deg(2, 84), 0.26, 0.12, 1.1); },
+  power: () => { run('arpa', seq(10), 0.045, 0.45, 1.2, 48); run('celesta', seq(4, 3), 0.09, 0.3, 1, 72); }, powerEnd: () => run('arpa', seq(6).reverse(), 0.07, 0.34, 1.2, 60), arm: () => { note('percusion', 77, 0.3, 0, 0.2); note('glock', deg(2, 84), 0.3, 0.03, 0.8); },
+  rocket: () => { note('timbal', deg(0, 40), 0.6, 0, 0.9); air(0.5, 300, 5200, 0.75); run('arpa', seq(12), 0.035, 0.45, 1, 48); run('glock', seq(4, 2), 0.09, 0.24, 1.2, 84); },
+  ready: () => { note('glock', deg(1, 84), 0.26, 0, 0.9); note('glock', deg(2, 84), 0.26, 0.12, 1.1); },
   alarm: () => { note('timbal', deg(0, 40), 0.42, 0, 0.5); note('timbal', deg(0, 40), 0.28, 0.16, 0.6); }, foam: () => { air(0.3, 1800, 350, 0.5); note('fagot', deg(0, 40), 0.3, 0, 0.4); },
-  no: () => { note('percusion', 77, 0.22, 0, 0.2); note('fagot', deg(0, 48), 0.3, 0.05, 0.3); }, ui: () => note('celesta', deg(2, 60), 0.26, 0, 0.7), page: () => { air(0.3, 1500, 4200, 0.16); air(0.22, 3600, 1300, 0.2, 0.12); }, pull: () => { air(0.22, 500, 1300, 0.3); note('arpa', deg(0, 60), 0.3, 0.12, 1); note('arpa', deg(2, 60), 0.3, 0.2, 1); },
+  ui: () => note('celesta', deg(2, 60), 0.26, 0, 0.7), page: () => { air(0.3, 1500, 4200, 0.16); air(0.22, 3600, 1300, 0.2, 0.12); }, pull: () => { air(0.22, 500, 1300, 0.3); note('arpa', deg(0, 60), 0.3, 0.12, 1); note('arpa', deg(2, 60), 0.3, 0.2, 1); },
   door: () => { air(0.16, 260, 700, 0.7); run('arpa', seq(8), 0.09, 0.3, 1.3, 48); }, open: () => { run('celesta', seq(6, 1), 0.06, 0.24, 1, 60); air(0.26, 1200, 3600, 0.3, 0.1); },
   warn: () => { const b = deg(0, 38); note('fagot', b, 0.5, 0, 0.25); note('fagot', b + 1, 0.5, 0.24, 0.25); note('fagot', b, 0.55, 0.48, 0.6); }, trick: () => { note('timbal', deg(0, 40), 0.55, 0, 0.9); note('trompa', deg(1, 48), 0.3, 0, 0.6); note('trompa', deg(1, 48) + 6, 0.24, 0, 0.6); air(0.2, 400, 1500, 0.4); },
 };

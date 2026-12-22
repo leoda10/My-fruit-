@@ -45,13 +45,15 @@ export class Lienzo {
 
   // ---- hojas de texturas: cada una guarda dónde está cada dibujo
   sheet(id) {
-    if (this.sheets.has(id)) return this.sheets.get(id); const s = { id, at: {}, x: 1, y: 1, row: 0 }; this.sheets.set(id, s); [s.im, s.g] = canvas(this.w, this.h); if (this.ok) this.up(s); return s;
+    if (this.sheets.has(id)) return this.sheets.get(id); const s = { id, at: {}, cielo: [[1, 1]] }; this.sheets.set(id, s); [s.im, s.g] = canvas(this.w, this.h); if (this.ok) this.up(s); return s;
   }
   up(s) { const gl = this.gl; s.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, s.im); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
   drop(id) { const s = this.sheets.get(id); if (s) { if (this.ok) this.gl.deleteTexture(s.tex); this.sheets.delete(id); } }
   add(s, k, im) {
-    const w = im.width, h = im.height; if (s.x + w + 1 > this.w) { s.x = 1; s.y += s.row + 1; s.row = 0; } if (s.y + h + 1 > this.h) throw new Error(`No cabe ${k} en ${s.id}`);
-    s.g.drawImage(im, s.x, s.y); s.at[k] = [s.x, s.y, w, h]; if (this.ok) { const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, s.x, s.y, gl.RGBA, gl.UNSIGNED_BYTE, im); } s.x += w + 1; s.row = Math.max(s.row, h); return s.at[k];
+    const w = im.width + 1, h = im.height + 1, L = s.cielo; let bx = -1, by = 1e9, coste = 1e9;   // se apoya donde quede más abajo y tape menos hueco
+    for (let i = 0; i < L.length; i++) { const x = L[i][0]; if (x + w > this.w) break; let y = 0, hueco = 0; for (let j = i; j < L.length && L[j][0] < x + w; j++) y = Math.max(y, L[j][1]); for (let j = i; j < L.length && L[j][0] < x + w; j++) hueco += (y - L[j][1]) * (Math.min(x + w, L[j + 1]?.[0] ?? this.w) - Math.max(x, L[j][0])); const c = (y + h) * 1.5 + (hueco / w) * 2; if (y + h <= this.h && c < coste) { coste = c; bx = x; by = y; } }
+    if (bx < 0) throw new Error(`No cabe ${k} en ${s.id}`); { const fin = bx + w; let y = 0; for (const q of L) if (q[0] <= fin) y = q[1]; const M = L.filter((q) => q[0] < bx || q[0] > fin); M.push([bx, by + h]); if (fin < this.w) M.push([fin, y]); M.sort((q, r) => q[0] - r[0]); s.cielo = M.filter((q, i) => !i || q[1] !== M[i - 1][1]); s.x = bx; s.y = by; }
+    s.g.drawImage(im, s.x, s.y); s.at[k] = [s.x, s.y, w - 1, h - 1]; if (this.ok) { const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, s.x, s.y, gl.RGBA, gl.UNSIGNED_BYTE, im); } return s.at[k];
   }
 
   // ---- geometría

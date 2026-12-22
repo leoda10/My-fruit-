@@ -1,4 +1,4 @@
-// Libros, villanos, poderes y capítulos de Géiser. Solo datos.
+// Libros, villanos y capítulos de Géiser. Solo datos.
 // Los cuentos son clásicos de dominio público; los personajes, textos y dibujos de aquí son propios.
 //
 // W      columnas del pozo
@@ -34,13 +34,6 @@ export const WORLDS = {
 export const BOOKS = Object.keys(WORLDS);
 for (const k of BOOKS) WORLDS[k].id = k;
 
-export const POWERS = {
-  calma: { name: 'Calma', note: 'Todo cae y se hunde despacio.' },
-  brio: { name: 'Brío', note: 'Los chorros empujan casi el doble.' },
-  marea: { name: 'Marea', note: 'Solo llegan tres tipos de ficha.' },
-};
-export const POWER_TIME = 10;
-
 // more/plus: cuánto crecen las metas (cantidad de dibujos y empujones / tamaño del grupo)
 // rate: multiplica la lluvia · grace: el margen al rebosar · every: segundos entre trampas · think: lo que tarda el rival · first: el pozo empieza vacío y estas filas caen seguidas al principio
 export const LEVELS = {
@@ -74,12 +67,12 @@ export const JOURNEY = [
   ch('alicia', 'chain', 3, 'Consigue una cadena de #', 'Remata en el aire, o justo al aterrizar, y la cadena sigue.'),
   ch('alicia', 'rival', 0, 'Destrona a la Reina', 'Baraja columnas enteras. Ten siempre un plan B.'),
   ch('leguas', 'launch', 90, 'Devuelve # dibujos pesados', 'Un solo chorro no basta. Prepara dos tríos antes.'),
-  ch('leguas', 'boost', 10, 'Da # empujones en el aire', 'Cuando se llene la barra, usa tu poder.'),
+  ch('leguas', 'boost', 10, 'Da # empujones en el aire', 'La barra de la izquierda se llena juntando fichas. ¡Llena, hay magia!'),
   ch('leguas', 'rival', 0, 'Suelta al pulpo del Nautilus', 'La tinta no borra nada: recuerda dónde estaba cada ficha.'),
   ch('nieves', 'raft', 23, 'Lanza # de un solo grupo', 'Aquí las filas vuelan. Las columnas, no.'),
   ch('nieves', 'survive', 90, 'Aguanta # segundos', 'Lo helado no se mueve ni hace trío. Rodéalo.'),
   ch('nieves', 'rival', 0, 'Derrite a la Reina', 'Si lanzas una ficha helada, también se va.'),
-  ch('noches', 'launch', 170, 'Devuelve # en 1:50', 'Los tríos en columna limpian al instante.', 110),
+  ch('noches', 'launch', 170, 'Devuelve # en 1:50', 'Toca dos veces el cohete: se lleva su columna entera.', 110),
   ch('noches', 'survive', 60, 'Aguanta # segundos', 'Guarda una columna casi lista para cuando corra el tiempo.'),
   ch('noches', 'rival', 0, 'Devuelve al Genio a su vasija', 'Después de cada deseo suyo hay calma. Aprovéchala.'),
   ch('oz', 'launch', 220, 'Devuelve # en 2:15', 'Lanza cuando arriba ponga Ligera.', 135),

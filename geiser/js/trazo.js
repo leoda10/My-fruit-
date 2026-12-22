@@ -7,7 +7,7 @@ const big = (p, k) => { const q = new Path2D(); q.rect(-400, -400, 1000, 1000); 
 /** Forma con contorno, luz arriba a la izquierda y sombra abajo a la derecha. col = [luz, color, sombra] */
 export function cel(g, p, [l, a, b], d = 3, line = DARK, lw = 2.6, rule = 'nonzero') {
   if (lw) { g.strokeStyle = line; g.lineWidth = lw; g.stroke(p); }
-  g.save(); g.clip(p, rule); g.fillStyle = a; g.fillRect(-20, -20, 900, 900);
+  g.save(); g.clip(p, rule); g.fillStyle = a; g.fillRect(-300, -300, 1200, 1200);
   if (rule === 'nonzero') for (const [k, c] of [[1.4, l], [-d, b]]) { g.fillStyle = c; g.fill(big(p, k), 'evenodd'); }
   g.restore();
 }

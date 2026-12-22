@@ -98,26 +98,60 @@ test('en cada mundo el chorro se porta como dice su nota', () => {
   assert.equal(rise('leguas', ['01212', '02121', '01212']), 0);
 });
 
-test('globo y pulpo', () => {
+/** Dos toques seguidos en el mismo sitio. */
+const twice = (L, x, y) => { L.grab(x, y); L.release(); run(L, 0.2); L.grab(x, y); L.release(); };
+
+test('el cohete: un toque lo mueve, dos se llevan su columna entera', () => {
+  const L = board(['12', '1231212', '12'], WORLDS.leguas);   // en este libro un trío normal apenas levanta
+  const b = L.ground.cols[1][3]; b.special = 'cohete';
+  L.grab(1.5, 3.5); assert.equal(L.held, b); L.release(); run(L, 0.1);
+  assert.equal(L.rafts.length, 0, 'con un toque no despega');
+  run(L, 1.5); L.grab(1.5, 3.5); L.release(); assert.equal(L.rafts.length, 0, 'dos toques muy separados tampoco');
+  run(L, 0.2); L.grab(1.5, 3.5);
+  assert.equal(L.rafts.length, 1); assert.equal(L.size(L.rafts[0]), 7); assert.equal(L.ground.cols[1].length, 0);
+  run(L, 1.2);
+  assert.equal(L.stats.launched, 7); assert.equal(L.stats.rockets, 1); assert.equal(count(L), 4);
+});
+
+test('el cohete también se lleva lo helado, y arrastrarlo no cuenta como toque', () => {
+  const L = board(['12', '1212']); L.ground.cols[1][0].special = 'cohete'; L.ground.cols[1][2].ice = 5;
+  L.grab(1.5, 0.5); L.drag(1.5, 1.5); L.release(); L.grab(1.5, 1.5); L.release(); assert.equal(L.rafts.length, 0);
+  run(L, 0.1); L.grab(1.5, 1.5); run(L, 1.2); assert.equal(L.stats.launched, 4);
+});
+
+test('globo y pulpo, también con dos toques', () => {
   const L = board(['12', '12', '12', '1']);
   L.ground.cols[1][0].special = 'globo';
-  L.grab(1.5, 0.5);
+  twice(L, 1.5, 0.5);
   assert.equal(L.size(L.rafts[0]), 6);
   const M = board(['01', '02', '20', '1']);
   M.ground.cols[1][1].special = 'pulpo';
-  M.grab(1.5, 1.5);
+  twice(M, 1.5, 1.5);
   assert.ok(M.ground.cols.flat().every((b) => !b.special));
 });
 
-test('los poderes necesitan el frasco lleno y duran diez segundos', () => {
-  for (const power of ['calma', 'brio', 'marea']) {
-    const L = board(['01', '12'], WORLDS.caperucita, { power });
-    assert.equal(L.usePower(), false);
-    L.meter = 1;
-    assert.equal(L.usePower(), true);
-    run(L, 9.5); assert.ok(L.active);
-    run(L, 1); assert.equal(L.active, null);
-  }
+test('las especiales salen, y la primera es siempre un cohete', () => {
+  for (let k = 1; k < 9; k++) { const L = new Logic({ world: WORLDS.alicia, rng: seeded(k * 977) }), seen = []; for (let t = 0; t < 90 && !seen.length; t += 1 / 60) { L.step(1 / 60); L.ground.cols.forEach((c) => c.splice(5)); seen.push(...L.loose.filter((b) => b.special).map((b) => b.special)); } assert.equal(seen[0], 'cohete'); }
+});
+
+test('la barra se llena juntando fichas y al llenarse empieza la magia sola', () => {
+  const L = board(['0010', '1', '2']);
+  L.grab(0.5, 2.5); L.drag(0.5, 3.5); L.release(); assert.ok(L.meter > 0.03);
+  L.meter = 1; run(L, 0.1); assert.ok(L.active); assert.equal(L.meter, 0);
+  run(L, 9.5); assert.ok(L.active); run(L, 1); assert.equal(L.active, null);
+  assert.ok(L.drain().some((e) => e.type === 'powerEnd'));
+});
+
+test('con la magia todo va lento, cada trío sale disparado y vale más', () => {
+  const heavy = ['01212', '02121', '01212'], go = (magic) => { const L = board(heavy, WORLDS.leguas); if (magic) { L.meter = 1; run(L, 0.05); } L.check(L.ground); run(L, 1.2); return L; };
+  const A = go(false), B = go(true);
+  assert.equal(A.stats.launched, 0); assert.equal(B.stats.launched, 15); assert.ok(B.score > A.score * 3);
+  assert.equal(B.stats.boosts, 1); assert.ok(B.active.bonus > 0);
+  // lo que ya flotaba también se va
+  const C = board(heavy, WORLDS.leguas); C.check(C.ground); run(C, 0.3); C.meter = 1; run(C, 1.2); assert.equal(C.stats.launched, 15);
+  // menos lluvia, y el villano espera
+  const rain = (magic) => { const L = new Logic({ world: WORLDS.caperucita, rng: seeded(3), trick: 'canon', level: { ...LEVELS.dificil, first: 0, every: 8 } }); if (magic) L.meter = 1; run(L, 9); return L; };
+  const D = rain(false), E = rain(true); assert.ok(count(E) < count(D) * 0.7); assert.equal(E.nextTrick, null); assert.ok(D.nextTrick);
 });
 
 test('partidas largas: no se pierden ni duplican bloques y cada uno sabe dónde está', () => {

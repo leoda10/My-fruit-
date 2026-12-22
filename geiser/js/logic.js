@@ -3,17 +3,20 @@
 // Todo lo apilado vive en "estructuras": el fondo (ground) y los grupos que flotan (rafts).
 // Una estructura tiene, por columna, una lista de bloques seguidos que empieza en la fila off[c].
 // La altura real de un bloque es S.y + S.off[c] + índice. Fila 0 = fondo del pozo.
-import { KINDS, ROWS, POWER_TIME, LEVELS } from './worlds.js';
+import { KINDS, ROWS, LEVELS } from './worlds.js';
 
 const STEP = 1 / 60;
 const CARRY = 0.7;        // margen tras aterrizar para que siga la cadena
 const FOAM_TIME = 1.6;    // la espuma tarda esto en volver a ser criatura
 const WARN = 1.7;         // aviso antes de cada trampa
+const FLY = 13;           // casillas/s con que sale un grupo disparado al cielo; luego acelera
+const DOUBLE = 1.1;       // segundos para el segundo toque de una ficha especial
+export const MAGIC_TIME = 10;
 export const TRICKS = ['soplido', 'canon', 'baraja', 'tinta', 'hielo', 'prisa', 'ciclon', 'mordisco'];
 
 export class Logic {
-  constructor({ world, free = true, power = 'calma', specials = true, level = LEVELS.facil, trick = null, rng = Math.random }) {
-    Object.assign(this, { world, free, power, specials, level_: level, rng });
+  constructor({ world, free = true, specials = true, level = LEVELS.facil, trick = null, rng = Math.random }) {
+    Object.assign(this, { world, free, specials, level_: level, rng });
     this.grace = world.grace * level.grace;
     this.trickKind = trick; this.trickT = level.every * 0.8; this.nextTrick = null;
     this.ink = 0; this.rush = 0;
@@ -29,16 +32,16 @@ export class Logic {
     this.spawnT = 0.6;
     this.garbage = 0;
     this.garbageT = 0;
-    this.meter = 0;
-    this.active = null;   // poder en marcha: { type, left }
+    this.meter = 0;       // la barra mágica: se llena juntando fichas
+    this.active = null;   // magia en marcha: { left, n: tríos hechos, bonus: puntos ganados }
     this.fast = false;
     this.held = null;
     this.over = false;
     this.score = 0;
-    this.stats = { launched: 0, boosts: 0, chain: 0, raft: 0 };
+    this.stats = { launched: 0, boosts: 0, chain: 0, raft: 0, magic: 0, rockets: 0 };
     this.events = [];
     this.acc = 0;
-    this.sinceSpecial = 0;
+    this.sinceSpecial = 18; this.given = 0;
     this.first = Math.round(this.W * level.first);   // el pozo empieza vacío: estas caen seguidas
   }
 
@@ -50,14 +53,14 @@ export class Logic {
   struct() { return { y: 0, v: 0, boosts: 0, sent: 0, off: Array(this.W).fill(0), cols: Array.from({ length: this.W }, () => []) }; }
 
   pick() {
-    const mix = this.world.mix.map((w, i) => (this.active?.type === 'marea' && !this.active.kinds.includes(KINDS[i]) ? 0 : w));
+    const mix = this.world.mix;
     let r = this.rng() * mix.reduce((a, b) => a + b, 0);
     for (let i = 0; i < mix.length; i++) { r -= mix[i]; if (r < 0) return KINDS[i]; }
     return KINDS[mix.findIndex(Boolean)];
   }
 
   // dx, dy: desfase solo visual, que se va a cero (la lógica ya está en su sitio)
-  block(c, kind = this.pick()) { return { id: this.nextId++, c, kind, foam: 0, y: 0, dx: 0, dy: 0, ice: 0, carry: 0, carryT: 0, s: null }; }
+  block(c, kind = this.pick()) { return { id: this.nextId++, c, kind, foam: 0, y: 0, dx: 0, dy: 0, ice: 0, carry: 0, carryT: 0, armed: 0, s: null }; }
 
   wouldMatch(c, r, kind) {
     const is = (cc, rr) => { const b = this.ground.cols[cc]?.[rr]; return b && !b.foam && !b.ice && b.kind === kind; };
@@ -128,16 +131,26 @@ export class Logic {
     }
     const power = lines.map((l) => (l.dir === 'h' ? w.h : w.v) * (l.k || 1) * (1 + 0.22 * (l.cells.length - 3))).sort((a, b) => b - a)
       .reduce((s, p, i) => s + p * (i ? 0.6 : 1), 0);
-    const k = (boosts === 1 ? w.first : 1 + w.grow * (boosts - 1)) * (this.active?.type === 'brio' ? 1.8 : 1) * (1 + this.tide * 0.3);
+    const k = (boosts === 1 ? w.first : 1 + w.grow * (boosts - 1)) * (1 + this.tide * 0.3);
     raft.boosts = boosts;
     raft.v = Math.max(0, raft.v) * 0.6 + (power * k) / (1 + this.size(raft) * w.load);
     for (const b of cells) { b.foam = 99; b.jet = this.t; if (this.held === b) this.release(); }
-    if (boosts > 1) { this.stats.boosts++; this.meter = Math.min(1, this.meter + 0.09 + 0.045 * boosts); }
-    this.meter = Math.min(1, this.meter + 0.02 * lines.length);
+    const M = this.active; let mult = boosts;
+    if (M) {   // con la magia, cada trío sale disparado, cuenta como empujón y vale más que el anterior
+      M.n++; this.stats.magic++; this.stats.boosts++; mult = boosts + M.n; M.bonus += cells.length * 10 * M.n; this.fly(raft);
+    } else {
+      if (boosts > 1) this.stats.boosts++;
+      this.fill(lines.reduce((n, l) => n + l.cells.length, 0) * 0.015 + (boosts > 1 ? 0.04 + 0.02 * boosts : 0));
+    }
     this.stats.chain = Math.max(this.stats.chain, boosts);
-    this.score += cells.length * 10 * boosts;
-    this.emit('ignite', { raft, cells, boosts, dir: lines[0].dir, size: this.size(raft) });
+    this.score += cells.length * 10 * mult;
+    this.emit('ignite', { raft, cells, boosts, dir: lines[0].dir, size: this.size(raft), magic: M ? M.n : 0 });
   }
+
+  /** Llena la barra mágica. */
+  fill(k) { if (!this.active) this.meter = Math.min(1, this.meter + k * (this.level_.fill || 1)); }
+  /** Un grupo sale derecho al cielo: ya no lo frena nada. */
+  fly(R) { R.fly = true; R.v = Math.max(R.v, FLY); }
 
   // ------------------------------------------------------------ mano del jugador
   find(x, y) {
@@ -155,10 +168,12 @@ export class Logic {
 
   grab(x, y) {
     if (this.over) return null;
-    const b = this.find(x, y);
+    const near = this.all().flatMap((S) => S.cols.flat()).find((o) => o.special && o.armed > this.t && Math.abs(o.c + 0.5 - x) < 1 && Math.abs(this.yOf(o) + 0.5 - y) < 1.4);
+    const b = near || this.find(x, y);   // el segundo toque perdona si la ficha se ha movido un poco
     if (!b) return null;
     if (b.ice) { this.emit('stuck', { b }); return null; }
-    if (b.special) { this.useSpecial(b); return null; }
+    // las especiales se arrastran como las demás; con dos toques seguidos se encienden
+    if (b.special) { if (b.armed > this.t) { this.useSpecial(b); return null; } b.armed = this.t + DOUBLE; this.emit('arm', { b }); }
     this.held = b;
     this.emit('grab', { b });
     return b;
@@ -186,7 +201,7 @@ export class Logic {
     const a = S.cols[c1][i1], b = S.cols[c2][i2];
     const dy = S.off[c1] + i1 - S.off[c2] - i2, dx = c1 - c2;
     S.cols[c1][i1] = b; S.cols[c2][i2] = a;
-    a.c = c2; b.c = c1;
+    a.c = c2; b.c = c1; a.armed = b.armed = 0;
     a.dx += dx; a.dy += dy; b.dx -= dx; b.dy -= dy;
   }
 
@@ -198,7 +213,7 @@ export class Logic {
     // la columna de al lado es más baja: el bloque se deja caer encima
     S.cols[b.c].splice(i, 1);
     for (const o of S.cols[b.c].slice(i)) o.dy += 1;
-    b.dx -= d; b.dy += i - S.cols[c].length;
+    b.dx -= d; b.dy += i - S.cols[c].length; b.armed = 0;
     b.c = c;
     S.cols[c].push(b);
     return true;
@@ -206,8 +221,12 @@ export class Logic {
 
   useSpecial(b) {
     const S = b.s, i = S.cols[b.c].indexOf(b), r = S.off[b.c] + i;
-    this.emit('special', { b, kind: b.special });
-    if (b.special === 'globo') {
+    this.release(); this.emit('special', { b, kind: b.special });
+    if (b.special === 'cohete') {   // se lleva su columna entera, de abajo arriba
+      const R = this.struct(), l = S.cols[b.c]; Object.assign(R, { y: S.y, boosts: S.boosts + 1 }); R.off[b.c] = S.off[b.c]; R.cols[b.c] = l; S.cols[b.c] = [];
+      for (const o of l) { o.s = R; o.foam = 99; o.jet = this.t; o.ice = 0; o.carry = 0; }
+      b.special = null; this.rafts.push(R); this.fly(R); this.stats.rockets++; this.score += l.length * 20; this.fill(0.05); this.emit('rocket', { c: b.c, r, cells: l, n: l.length });
+    } else if (b.special === 'globo') {
       const from = [];
       for (let c = b.c - 1; c <= b.c + 1; c++) if (this.at(S, c, r)) from.push([c, r - S.off[c]]);
       b.special = null;
@@ -228,18 +247,11 @@ export class Logic {
     }
   }
 
-  usePower() {
-    if (this.meter < 1 || this.active || this.over) return false;
-    this.meter = 0;
-    this.active = { type: this.power, left: POWER_TIME };
-    if (this.power === 'marea') {
-      const usual = KINDS.filter((k, i) => this.world.mix[i]).sort(() => this.rng() - 0.5).slice(0, 3);
-      this.active.kinds = usual;
-      for (const col of this.ground.cols) for (const b of col.slice(-3)) if (!b.foam && !b.special && !usual.includes(b.kind)) b.kind = usual[Math.floor(this.rng() * 3)];
-    }
-    this.emit('power', { power: this.power });
-    this.check(this.ground);
-    return true;
+  /** La barra se llenó: diez segundos en los que todo cae despacio y cada trío sale disparado. */
+  magic() {
+    this.meter = 0; this.active = { left: MAGIC_TIME, n: 0, bonus: 0 };
+    for (const R of this.rafts) this.fly(R);   // lo que estaba en el aire también se va
+    this.emit('power');
   }
 
   // ------------------------------------------------------------ paso del tiempo
@@ -250,12 +262,13 @@ export class Logic {
 
   step(dt) {
     this.t += dt;
-    if (this.active && (this.active.left -= dt) <= 0) { this.active = null; this.emit('powerEnd'); }
+    if (this.active && (this.active.left -= dt) <= 0) { const { n, bonus } = this.active; this.active = null; this.emit('powerEnd', { n, bonus }); }
+    if (this.meter >= 1 && !this.active) this.magic();
     const ease = Math.exp(-dt * 24);
     for (const S of this.all()) for (const col of S.cols) for (const b of col) { b.dx *= ease; b.dy *= ease; if (b.ice > 0) b.ice = Math.max(0, b.ice - dt); }
     if (this.ink > 0) this.ink -= dt;
     if (this.rush > 0) this.rush -= dt;
-    if (this.trickKind) this.plot(dt);
+    if (this.trickKind && !this.active) this.plot(dt);   // la magia también detiene al villano
     this.spawn(dt);
     this.moveRafts(dt);
     this.moveLoose(dt);
@@ -264,7 +277,7 @@ export class Logic {
   }
 
   spawn(dt) {
-    const calm = this.active?.type === 'calma' ? 0.4 : 1, top = this.H + 0.2;
+    const calm = this.active ? 0.55 : 1, top = this.H + 0.2;
     const room = (c) => this.ground.cols[c].length + this.loose.filter((b) => b.c === c).length < this.H && !this.loose.some((b) => b.c === c && b.y > top - 1.05);
     const put = (foam) => {
       const cols = [...Array(this.W).keys()].filter(room);
@@ -276,7 +289,7 @@ export class Logic {
       const b = this.block(c);
       if (this.wouldMatch(c, this.ground.cols[c].length, b.kind)) b.kind = this.pick();
       if (foam) b.foam = 99;
-      else if (this.specials && ++this.sinceSpecial > 70 && this.rng() < 0.05) { b.special = this.rng() < 0.6 ? 'globo' : 'pulpo'; this.sinceSpecial = 0; }
+      else if (this.specials && ++this.sinceSpecial > 45 && this.rng() < 0.08) { const k = this.rng(); b.special = !this.given++ || k < 0.64 ? 'cohete' : k < 0.82 ? 'globo' : 'pulpo'; this.sinceSpecial = 0; }
       b.y = top;
       this.loose.push(b);
       return true;
@@ -291,7 +304,7 @@ export class Logic {
   }
 
   moveLoose(dt) {
-    const speed = this.world.fall * (this.active?.type === 'calma' ? 0.45 : 1) * (this.fast ? 2.6 : 1) * (this.rush > 0 ? 1.8 : 1) * (1 + (this.level_.rate - 1) * 0.5);
+    const speed = this.world.fall * (this.active ? 0.4 : 1) * (this.fast ? 2.6 : 1) * (this.rush > 0 ? 1.8 : 1) * (1 + (this.level_.rate - 1) * 0.5);
     this.loose.sort((a, b) => a.y - b.y);
     const dirty = new Set();
     this.loose = this.loose.filter((b) => {
@@ -317,9 +330,10 @@ export class Logic {
   }
 
   moveRafts(dt) {
-    const w = this.world, calm = this.active?.type === 'calma', heavy = 1 - this.tide * 0.45;
+    const w = this.world, calm = !!this.active, heavy = 1 - this.tide * 0.45;
     for (const R of this.rafts) {
-      if (R.v > 0) R.v -= w.g * heavy * dt * (R.v < 1.2 ? 0.6 : 1);   // se queda un momento arriba
+      if (R.fly) R.v += 34 * dt;
+      else if (R.v > 0) R.v -= w.g * heavy * dt * (R.v < 1.2 ? 0.6 : 1);   // se queda un momento arriba
       else R.v = Math.max(-w.sink * heavy * (calm ? 0.4 : 1), R.v - w.g * heavy * 0.5 * dt);
       R.y += R.v * dt;
       const out = [];
@@ -338,8 +352,9 @@ export class Logic {
     R.sent += out.length;
     this.stats.launched += out.length;
     this.stats.raft = Math.max(this.stats.raft, R.sent);
-    this.score += out.length * 25 * R.boosts;
-    this.meter = Math.min(1, this.meter + out.length * 0.004);
+    this.score += out.length * 25 * (R.boosts + (this.active?.n || 0));
+    if (this.active) this.active.bonus += out.length * 25 * this.active.n;
+    this.fill(out.length * 0.0015);
     for (const b of out) if (b === this.held) this.release();
     this.emit('launch', { blocks: out, raft: R });
   }
@@ -370,7 +385,7 @@ export class Logic {
           A.cols[c].push(...list);
           B.cols[c] = [];
         }
-        A.v = (A.v * na + B.v * nb) / (na + nb);
+        A.v = (A.v * na + B.v * nb) / (na + nb); if (A.fly || B.fly) this.fly(A);
         A.boosts = Math.max(A.boosts, B.boosts);
         A.sent += B.sent;
         B.gone = true;
@@ -423,7 +438,7 @@ export class Logic {
   danger(dt) {
     for (let c = 0; c < this.W; c++) {
       if (this.ground.cols[c].length < this.H) { this.full[c] = 0; continue; }
-      this.full[c] += dt * (this.active?.type === 'calma' ? 0.5 : 1);
+      this.full[c] += dt * (this.active ? 0.3 : 1);
       if (this.full[c] >= this.grace) { this.over = true; this.release(); this.emit('over', { col: c }); return; }
     }
   }

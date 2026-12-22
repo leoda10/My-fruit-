@@ -6,7 +6,8 @@ export class Bot {
     const L = this.logic;
     if (L.over || (this.wait -= dt) > 0) return;
     this.wait = this.think * (0.7 + this.rng() * 0.6);
-    if (L.meter >= 1) L.usePower();
+    const hot = L.ground.cols.find((l) => l.length > 6 && l.some((b) => b.special === 'cohete'));
+    if (hot) { L.useSpecial(hot.find((b) => b.special === 'cohete')); return; }
     const m = this.best();
     if (!m) return;
     const col = m.S.cols[m.c], [b] = col.splice(m.i, 1);

@@ -24,6 +24,16 @@ export function bake(w, h, draw, outline = null) {
   return c;
 }
 
+/** Un fotograma de personaje: se dibuja a su tamaño, con bordes duros, y se recorta lo vacío. Devuelve [lienzo, x, y]. */
+let mesaF = null;
+export function fotograma(w, h, draw) {
+  if (!mesaF || mesaF[0].width < w || mesaF[0].height < h) { const c = document.createElement('canvas'); c.width = w; c.height = h; mesaF = [c, c.getContext('2d', { willReadFrequently: true })]; }
+  const [, g] = mesaF; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.lineJoin = g.lineCap = 'round'; g.save(); draw(g); g.restore(); g.setTransform(1, 0, 0, 1, 0, 0);
+  const im = g.getImageData(0, 0, w, h), d = im.data; let x0 = w, x1 = 0, y0 = h, y1 = 0;
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) { if (d[i + 3] < 116) { d[i + 3] = 0; continue; } d[i] = five(d[i]); d[i + 1] = five(d[i + 1]); d[i + 2] = five(d[i + 2]); d[i + 3] = 255; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < x0) x0 = y0 = x1 = y1 = 0; const c = document.createElement('canvas'); c.width = x1 - x0 + 1; c.height = y1 - y0 + 1; c.getContext('2d').putImageData(im, -x0, -y0, x0, y0, c.width, c.height); return [c, x0, y0];
+}
+
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 /** Degradado vertical en pocos tonos, con los intermedios tramados a puntos. */
 export function dither(g, x, y, w, h, cols, steps = 7) {
@@ -120,6 +130,7 @@ export function meter(g, x, y, w, h, k, cols = ['#38d8f0', '#1878d0'], n = 10) {
 // ------------------------------------------------------------ fichas de 20×20
 // Media ficha (8×16): la otra mitad es su espejo. c luz, a color, b sombra, w blanco, E/k ojo y boca.
 const HALF = {
+  cohete: '.......r ......rr .....rrr ....crrr ....yyyy ....cwaa ....cwaa ....caee ....caei ....caee ..r.cwaa .rr.yyyy .rrrcwaa .rr.bbbb .....yyy ......yr',
   foam: '........ ...ccc.. ..cwwac. .cwwaaac .cwaaaac .caaaaab ..caaabc ...cbbca ..cwac.c .cwwaac. .cwaaaac .caaaaab .baaaab. ..bbbb.. ........ ........',
   globo: '..a....a ..ba..ca ....ccaa .a.caaaa .baaaaaa ..caaaaa ..caaEaa acaaakaa .caaaaak ..cwwwww ..cwwwww .baawwww .a.bwwww ...bbaaa ..ab..ba ..b....b',
   pulpo: '........ ....cccc ..ccwaaa ..cwaaaa .caaaaaa .caaaaaa .caaEaaa .caakaaa .caaaaak ..caaaaa ..baaaaa .baababa ba.ba.ba ba.ba.ba .b..b..b ........',
@@ -132,7 +143,7 @@ export const COL = {
   rosa: [['#e878c8', '#b02890', '#601060'], ['#ffe0f8', '#ffa0d8', '#d85098']], blanco: [['#b0c8d8', '#7088a8', '#384868'], ['#ffffff', '#f8ecd8', '#b8a080']],
   verde: [['#60c868', '#188040', '#084028'], ['#e0ff90', '#98e038', '#409820']], lila: [['#8070e0', '#4830a8', '#201060'], ['#e0c8ff', '#a878f0', '#6840b8']],
   azul: [['#58a0f0', '#1850b8', '#082868'], ['#c8f8ff', '#58d0f8', '#1890d0']], foam: [['#a8d8e0', '#5890a0', '#305868'], ['#ffffff', '#c8f0f8', '#80b8c8']],
-  globo: [['#ffe078', '#e0a018', '#885008'], ['#ffd098', '#ff7828', '#b83808']], pulpo: [['#a0a8b8', '#505870', '#282c40'], ['#ffb0c0', '#f04078', '#a01850']],
+  cohete: [['#8088f0', '#3038a8', '#141858'], ['#ffffff', '#f8ecd8', '#b89878']], globo: [['#ffe078', '#e0a018', '#885008'], ['#ffd098', '#ff7828', '#b83808']], pulpo: [['#a0a8b8', '#505870', '#282c40'], ['#ffb0c0', '#f04078', '#a01850']],
 };
 const tiles = new Map(), INK = { w: '#ffffff', k: DARK, y: '#ffd838', g: '#38b048', n: '#a06030', s: '#ffd8b0', p: '#ff98b8', i: '#a8e8f8', r: '#e83048', f: '#fff0c8', d: '#a8b0c0', e: '#505870', m: '#683c1c', o: '#d09058', E: DARK, l: null };
 let book = 'caperucita';

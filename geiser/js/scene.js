@@ -3,8 +3,10 @@
 import { TILE, DARK, canvas, bake, hex, mix, dither, text, width, word, wrap, panel, meter, tile, mini, skin } from './pixel.js';
 import { seabed } from './art.js';
 import { Teatro } from './teatro.js';
+import { MAGIC_TIME } from './logic.js';
 
 export const TW = 192, TH = 256, TOP = 32, BOT = 252;
+const FR = 11;   // ancho de la barra mágica
 const rand = (a, b) => a + Math.random() * (b - a), I = Math.round;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -14,7 +16,7 @@ export class Scene {
     this.teatro = new Teatro(); this.reset(); this.t = 0;
     this.bub = Array.from({ length: 14 }, () => ({ x: rand(0, TW), y: rand(0, TH), s: rand(8, 26), r: Math.random() < 0.4 ? 3 : 2 }));
   }
-  reset() { this.parts = []; this.pops = []; this.rings = []; this.villano = null; this.villanoT = 0; this.shake = 0; this.flash = 0; }
+  reset() { this.parts = []; this.pops = []; this.rings = []; this.gotas = []; this.estelas = []; this.villano = null; this.villanoT = 0; this.shake = 0; this.flash = 0; this.nivel = 0; this.magia = 0; this.brillo = 0; }
 
   /** Elige pantallas apiladas o en libro. Si el aumento entero desperdicia sitio, amplía de más y deja que el navegador reduzca: así todos los píxeles miden igual. */
   layout(world) {
@@ -32,7 +34,7 @@ export class Scene {
 
   setWorld(w, force) {
     if (this.world === w && !force) return;
-    this.world = w; skin(w.id); this.bx = Math.floor((TW - w.W * TILE) / 2);
+    this.world = w; skin(w.id); this.bx = Math.max(FR + 1, Math.floor((TW - w.W * TILE) / 2));   // a la izquierda siempre cabe la barra mágica
     let s = 77 + w.key * 13; const r = (a = 0, b = 1) => a + ((s = (s * 16807) % 2147483647) / 2147483647) * (b - a);
     for (let i = 0; i < 9; i++) r();
     // táctil: mar abierto con decorado, y encima el pozo
@@ -45,7 +47,7 @@ export class Scene {
     const [t, b] = canvas(TW, TH), x0 = this.bx, x1 = x0 + w.W * TILE; b.drawImage(m, 0, 0);
     b.globalAlpha = 0.62; b.fillStyle = w.well; b.fillRect(x0, 0, x1 - x0, TH); b.globalAlpha = 0.16; b.fillStyle = '#000000'; for (let i = 0; i < w.W; i += 2) b.fillRect(x0 + i * TILE, 0, TILE, TH); b.globalAlpha = 1;
     // paredes de roca, a píxel
-    const wall = (side) => { const lim = Math.max(5, Math.min(20, x0)); for (let y = 0; y < TH; y++) { const q = Math.min(lim, I(lim * 0.72 + Math.sin(y * 0.16 + side) * 2 + Math.sin(y * 0.05 + side * 2) * 3)), at = (i, col) => { b.fillStyle = col; b.fillRect(side ? x1 + i : x0 - 1 - i, y, 1, 1); }; for (let i = 0; i < q; i++) at(i, i === 0 || i === q - 1 ? DARK : hex(i === 1 ? mix(w.rock[0], '#ffffff', 0.35) : (y + (i >> 1) * 5) % 23 < 2 ? mix(w.rock[1], DARK, 0.45) : i > q * 0.6 || ((i + y) % 2 && i > q * 0.35) ? w.rock[1] : w.rock[0])); } };
+    const wall = (side) => { const lim = Math.min(20, side ? TW - x1 : x0); if (lim < 1) return; for (let y = 0; y < TH; y++) { const q = Math.min(lim, I(lim * 0.72 + Math.sin(y * 0.16 + side) * 2 + Math.sin(y * 0.05 + side * 2) * 3)), at = (i, col) => { b.fillStyle = col; b.fillRect(side ? x1 + i : x0 - 1 - i, y, 1, 1); }; for (let i = 0; i < q; i++) at(i, i === 0 || i === q - 1 ? DARK : hex(i === 1 ? mix(w.rock[0], '#ffffff', 0.35) : (y + (i >> 1) * 5) % 23 < 2 ? mix(w.rock[1], DARK, 0.45) : i > q * 0.6 || ((i + y) % 2 && i > q * 0.35) ? w.rock[1] : w.rock[0])); } };
     wall(0); wall(1);
     b.fillStyle = DARK; b.fillRect(x0, BOT, x1 - x0, 4); for (let i = 0; i < w.W; i++) { const x = x0 + i * TILE; b.fillStyle = hex(w.rock[1]); b.fillRect(x + 1, BOT + 1, 18, 3); b.fillStyle = hex(w.rock[0]); b.fillRect(x + 1, BOT + 1, 5, 2); b.fillRect(x + 14, BOT + 1, 5, 2); b.fillStyle = '#e8ffff'; b.fillRect(x + 8, BOT + 1, 4, 1); }
     this.tbg = t;
@@ -65,20 +67,26 @@ export class Scene {
       const ys = e.cells.map((b) => L.yOf(b));
       e.cells.forEach((b, i) => { this.puff(this.px(b.c), this.py(ys[i]), 6, 70); this.rings.push({ x: this.px(b.c), y: this.py(ys[i]), t: 0 }); });
       if (e.boosts > 1) { this.pop('×' + e.boosts, this.px(e.cells.reduce((s, b) => s + b.c, 0) / ys.length), this.py(ys.reduce((a, b) => a + b, 0) / ys.length), Math.min(46, 22 + e.boosts * 4)); }
+      if (e.magic) this.pop('×' + (e.magic + 1), this.px(e.cells[0].c), this.py(ys[0]) - 10, Math.min(44, 24 + e.magic * 4), ['#fffff0', '#ffc030', '#9828a0']);
+      else for (let i = 0; i < Math.min(14, e.cells.length * 2); i++) { const b = e.cells[i % e.cells.length]; this.gotas.push({ x: this.px(b.c), y: this.py(L.yOf(b)), t: -0.1 - i * 0.035, dx: rand(-30, 30), dy: rand(-46, -8), i }); }   // la energía vuela a la barra
       if (!still) this.shake = Math.min(5, 1 + e.boosts + e.size * 0.04);
     } else if (e.type === 'launch') {
-      for (const b of e.blocks) this.puff(this.px(b.c), TOP, 2, 40); this.teatro.lanza(e.blocks.filter((b) => !b.special).map((b) => b.kind));
-    } else if (e.type === 'warn') { this.gesto('alegre', 2.6); if (!still) this.shake = 2; } else if (e.type === 'trick') {
-      for (const b of e.cells || []) this.puff(this.px(b.c), this.py(L.yOf(b)), 2, 60, e.trick === 'hielo' ? ['#ffffff', '#88e0ff'] : ['#ffffff', '#ffd850', '#f05060']); this.flash = 0.6; if (!still) this.shake = 6; this.teatro.rayo = 1;
+      for (const b of e.blocks) this.puff(this.px(b.c), TOP, 2, 40); this.teatro.lanza(e.blocks.filter((b) => !b.special).map((b) => b.kind)); this.teatro.suceso('lanza', e.blocks.length);
+    } else if (e.type === 'warn') { this.gesto('alegre', 2.6); this.teatro.suceso('aviso'); if (!still) this.shake = 2; } else if (e.type === 'trick') {
+      for (const b of e.cells || []) this.puff(this.px(b.c), this.py(L.yOf(b)), 2, 60, e.trick === 'hielo' ? ['#ffffff', '#88e0ff'] : ['#ffffff', '#ffd850', '#f05060']); this.flash = 0.6; if (!still) this.shake = 6; this.teatro.rayo = 1; this.teatro.suceso('trampa');
     } else if (e.type === 'stuck') this.puff(this.px(e.b.c), this.py(L.yOf(e.b)), 4, 30, ['#ffffff', '#88e0ff']); else if (e.type === 'finish' && e.sent >= 12) this.pop(`¡${e.sent}!`, TW / 2, TOP + 34, 26, ['#ffffff', '#58d8ff', '#1848a0']);
     else if (e.type === 'touchdown') { for (const c of e.cols) this.puff(this.px(c), BOT - 4, 2, 30); if (!still) this.shake = Math.max(this.shake, 2); } else if (e.type === 'dye') for (const b of e.blocks) this.puff(this.px(b.c), this.py(L.yOf(b)), 3, 30, ['#f04078', '#ffb0c0']);
-    else if (e.type === 'power') this.flash = 1; else if (e.type === 'over') { if (!still) this.shake = 7; }
+    else if (e.type === 'power') { this.flash = 0.8; this.teatro.suceso('magia'); this.pop('¡MAGIA!', TW / 2 + 5, 112, 44, ['#fffff0', '#ffc030', '#9828a0']); for (let i = 0; i < 60; i++) this.puff(this.bx - 6, 48 + i * 3.4, 1, 90, ORO); }
+    else if (e.type === 'powerEnd') { if (e.bonus) this.pop('+' + e.bonus, TW / 2 + 5, 96, 28, ['#fffff0', '#ffc030', '#9828a0']); }
+    else if (e.type === 'arm') this.puff(this.px(e.b.c), this.py(L.yOf(e.b)) + 8, 8, 40, ORO);
+    else if (e.type === 'rocket') { const x = this.px(e.c); this.estelas.push({ c: e.c, t: 0 }); this.pop('¡Cohete!', Math.max(56, Math.min(TW - 56, x)), 90, 28, ['#ffffff', '#ff9048', '#a01838']); for (let i = 0; i < 9; i++) this.puff(x, BOT - 8 - i * 4, 5, 80, ['#ffffff', '#ffd850', '#ff8038', '#c0c8d8']); this.flash = 0.45; if (!still) this.shake = 6; }
+    else if (e.type === 'over') { if (!still) this.shake = 7; }
   }
 
   /** o: { board, dim, menu, cuento (libro en escena), obra (estado del teatrillo), hud, foe (su pozo), dice (lo que se cuenta), cursor, hint, ready, base(g, f), view(g, alto), touch(g), fade } */
   draw(dt, L, o) {
-    this.t += dt; if ((this.villanoT -= dt) < 0) this.villano = null; this.shake *= Math.exp(-dt * 8); this.flash = Math.max(0, this.flash - dt * 3);
-    this.teatro.set(o.cuento); this.teatro.update(dt, { ...o.obra, duelo: !!o.foe, villano: o.foe && (o.foe.alarm > 0.2 || o.foe.over) ? 'susto' : this.villano });
+    this.t += dt; if ((this.villanoT -= dt) < 0) this.villano = null; this.shake *= Math.exp(-dt * 8); this.magia += ((L.active && o.board ? 1 : 0) - this.magia) * (1 - Math.exp(-dt * 5)); this.nivel += ((L.active ? L.active.left / MAGIC_TIME : L.meter) - this.nivel) * (1 - Math.exp(-dt * 9)); this.brillo = Math.max(0, this.brillo - dt * 3); this.flash = Math.max(0, this.flash - dt * 3);
+    this.teatro.set(o.cuento); this.teatro.update(dt * (1 - this.magia * 0.4), { ...o.obra, magia: this.magia, duelo: !!o.foe, villano: o.foe && (o.foe.alarm > 0.2 || o.foe.over) ? 'susto' : this.villano });
     this.drawView(L, o); this.drawTouch(dt, L, o);
     for (const [out, src, h, base] of [[this.v, this.vs, this.VH, (g) => this.teatro.draw(g, TW, this.VH, this.f)], [this.g, this.ts, TH, o.base]]) {
       out.setTransform(this.N, 0, 0, this.N, 0, 0); base?.(out, this.f); out.drawImage(src, 0, 0);
@@ -119,7 +127,7 @@ export class Scene {
     const g = this.tg, t = this.t, dx = still ? 0 : I(rand(-1, 1) * this.shake), dy = still ? 0 : I(rand(-1, 1) * this.shake);
     if (o.base) { g.clearRect(0, 0, TW, TH); o.touch?.(g); return; } g.drawImage(o.board ? this.tbg : this.mbg, 0, 0);
     for (const b of this.bub) { b.y -= b.s * dt; if (b.y < 0) { b.y = TH; b.x = rand(0, TW); } g.fillStyle = hex(mix(this.world.sea[0], '#ffffff', 0.55)); const x = I(b.x + Math.sin(t * 2 + b.s) * 2), y = I(b.y); if (b.r === 2) g.fillRect(x, y, 2, 2); else { g.fillRect(x + 1, y, 2, 1); g.fillRect(x + 1, y + 3, 2, 1); g.fillRect(x, y + 1, 1, 2); g.fillRect(x + 3, y + 1, 1, 2); } }
-    if (o.board) { g.save(); g.translate(dx, dy); this.well(g, L, o); g.restore(); if (L.ink > 0) this.ink(g, L.ink); if (!o.dim) this.gauge(g, L); }
+    if (o.board) { g.save(); g.translate(dx, dy); this.well(g, L, o); g.restore(); if (L.ink > 0) this.ink(g, L.ink); if (!o.dim) { this.frasco(g, L, dt); this.gauge(g, L); } }
     if (o.dim) g.drawImage(SHADE, 0, 0);
     this.pops = this.pops.filter((p) => { p.t += dt; if (p.t > 0.9 || o.dim || o.menu) return false; if (p.t > 0.65 && Math.floor(p.t * 30) % 2) return true; const z = p.t < 0.05 ? 0.5 : p.t < 0.1 ? 1.5 : 1, w = I(p.c.width * z), h = I(p.c.height * z); g.drawImage(p.c, I(Math.max(2, Math.min(TW - w - 2, p.x - w / 2))), I(Math.max(TOP, p.y - h / 2 - p.t * 16)), w, h); return true; });
     o.touch?.(g);
@@ -132,29 +140,48 @@ export class Scene {
     [[34, 90, 34], [96, 120, 40], [158, 96, 34], [60, 178, 36], [130, 188, 38]].forEach(([x, y, r], i) => { const c = left < 1.2 ? BLOT[1] : BLOT[0], n = I(r * 2 * k); g.drawImage(c, I(x - n / 2 + Math.sin(this.t + i * 2) * 3), I(y - n / 2 + age * (3 + i % 3)), n, n); });
   }
 
-  /** Franja de arriba: el frasco del poder y la cadena. */
+  /** Franja de arriba: los puntos y, a la derecha, la cadena, la magia o la marea. */
   gauge(g, L) {
-    const on = L.meter >= 1 && !L.active, bl = Math.floor(this.t * 6) % 2;
-    panel(g, 0, 0, TW, 30, on && bl ? 'red' : 'sea');
-    text(g, on ? '¡TOCA!' : L.active ? '¡EN MARCHA!' : `PODER ${o2(L.power)}`, 6, 6, { out: DARK, col: on || L.active ? '#fff080' : '#88d8f8' });
-    meter(g, 6, 17, 92, 8, L.active ? L.active.left / 10 : L.meter, L.active ? ['#fff080', '#f09818'] : on ? ['#ffffff', '#ffb0a0'] : ['#58e8ff', '#1880d8'], 11);
-    const best = Math.max(0, ...L.rafts.map((r) => r.boosts)); text(g, String(L.score).padStart(7, '0'), TW - 6, 6, { out: DARK, col: '#ffffff', low: '#ffd848', at: 'r' });
-    if (best > 1) { text(g, 'CADENA', 106, 18, { out: DARK, col: '#88d8f8' }); text(g, '×' + best, TW - 6, 18, { out: DARK, col: '#ffffff', low: '#ffd848', at: 'r' }); } else if (L.world.tide) text(g, L.tide > 0 ? 'Marea ligera' : 'Marea pesada', TW - 6, 18, { out: DARK, col: L.tide > 0 ? '#90f8a0' : '#ff9890', at: 'r' }); else text(g, 'PUNTOS', TW - 6, 18, { out: DARK, col: '#88d8f8', at: 'r' });
+    const M = L.active, bl = Math.floor(this.t * 6) % 2; panel(g, 0, 0, TW, 30, M ? (bl ? 'gold' : 'red') : 'sea');
+    text(g, String(L.score).padStart(7, '0'), 7, 8, { k: 2, out: DARK, col: '#ffffff', low: M ? '#fff080' : '#ffd848' });
+    const best = Math.max(0, ...L.rafts.map((r) => r.boosts)), two = (a, b, col) => { text(g, a, TW - 7, 6, { out: DARK, col, at: 'r' }); text(g, b, TW - 7, 18, { out: DARK, col: '#ffffff', low: '#ffd848', at: 'r' }); };
+    if (M) two('MAGIA', '×' + (M.n + 1), '#fffff0'); else if (best > 1) two('CADENA', '×' + best, '#88d8f8'); else if (L.world.tide) two('MAREA', L.tide > 0 ? 'Ligera' : 'Pesada', L.tide > 0 ? '#90f8a0' : '#ff9890'); else two('NIVEL', String(L.level), '#88d8f8');
     g.fillStyle = hex(mix(this.world.sea[0], '#ffffff', 0.7)); for (let x = 0; x < TW; x++) g.fillRect(x, 30 + I(Math.sin(x * 0.2 + this.t * 4) * 0.8 + 0.8), 1, 1);
   }
+
+  /** La barra mágica: un tubo de cristal junto al pozo que se llena juntando fichas. */
+  frasco(g, L, dt) {
+    const x = this.bx - FR - 1, y0 = 50, y1 = BOT - 5, w = FR, t = this.t, M = L.active, k = Math.max(0, Math.min(1, this.nivel)), h = y1 - y0, top = I(y1 - h * k), hot = !M && k > 0.8, bl = Math.floor(t * (M ? 10 : 6)) % 2;
+    g.fillStyle = DARK; g.fillRect(x, y0 - 3, w, h + 9); g.fillStyle = hot && bl ? '#604070' : '#241c48'; g.fillRect(x + 1, y0 - 1, w - 2, h + 1);
+    for (let y = top; y < y1; y++) { const q = (y1 - y) / h, c = M ? ARCO[Math.floor(y / 7 + t * 14) % ARCO.length] : hot && bl ? '#fff4b0' : (y & 1 && q * 4 % 1 > 0.6) ? LLENO[Math.min(3, Math.floor(q * 4) + 1)] : LLENO[Math.min(3, Math.floor(q * 4))]; g.fillStyle = c; g.fillRect(x + 1, y, w - 2, 1); }
+    if (k > 0.01) { g.fillStyle = '#ffffff'; for (let i = 0; i < w - 2; i++) g.fillRect(x + 1 + i, top + I(Math.sin(t * 7 + i) * 0.9), 1, 1); for (let i = 0; i < 6; i++) { const y = y1 - ((t * (14 + i * 5) + i * 37) % h); if (y > top + 3) g.fillRect(x + 3 + (i * 5) % (w - 6), I(y), i % 2 ? 2 : 1, i % 2 ? 2 : 1); } }
+    g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(x + 2, y0, 1, h); g.fillStyle = 'rgba(0,0,30,.35)'; g.fillRect(x + w - 2, y0, 1, h); g.fillStyle = '#e8b040'; for (const q of [0.25, 0.5, 0.75]) { g.fillRect(x + 1, I(y1 - h * q), 3, 1); g.fillRect(x + w - 4, I(y1 - h * q), 3, 1); }
+    for (const [a, b] of [[y0 - 5, 5], [y1, 7]]) { g.fillStyle = DARK; g.fillRect(x - 1, a, w + 1, b); g.fillStyle = '#e8b040'; g.fillRect(x, a + 1, w - 1, b - 2); g.fillStyle = '#fff0a0'; g.fillRect(x, a + 1, w - 1, 1); }
+    // la estrella que se enciende
+    const c = STAR[M || (hot && bl) || this.brillo > 0 ? 1 : 0], z = M ? 1 + Math.sin(t * 12) * 0.12 : 1 + this.brillo * 0.25, n = I(15 * z); g.drawImage(c, I(x + w / 2 - n / 2), I(39 - n / 2), n, n);
+    this.gotas = this.gotas.filter((q) => { q.t += dt * 1.9; if (q.t < 0) return true; if (q.t >= 1) { this.brillo = 1; return false; } const e = q.t * q.t * (3 - 2 * q.t), X = q.x + (x + w / 2 - q.x) * e + q.dx * Math.sin(Math.PI * q.t), Y = q.y + (Math.max(y0, top) - q.y) * e + q.dy * Math.sin(Math.PI * q.t), m = q.i % 3 ? 2 : 3; g.fillStyle = ORO[q.i % 3]; g.fillRect(I(X), I(Y), m, m); g.fillStyle = '#ffffff'; g.fillRect(I(X), I(Y), 1, 1); return true; });
+  }
+
+  /** La barra sola, para la ayuda. */
+  muestra(g, x, y) { const k = (this.t * 0.22) % 1.3, M = k > 1; g.save(); g.beginPath(); g.rect(58, 30, 76, 76); g.clip(); g.fillStyle = DARK; g.fillRect(x, y + 14, 13, 56); g.fillStyle = '#241c48'; g.fillRect(x + 1, y + 15, 11, 54); const h = Math.round(54 * (M ? 1 - (k - 1) / 0.3 : k)); for (let i = 0; i < h; i++) { g.fillStyle = M ? ARCO[Math.floor(i / 7 + this.t * 14) % 6] : LLENO[Math.min(3, Math.floor((i / 54) * 4))]; g.fillRect(x + 1, y + 69 - i, 11, 1); } g.drawImage(STAR[M ? 1 : 0], x - 1, y); g.restore(); }
 
   well(g, L, o) {
     const x0 = this.bx, t = this.t, tick = Math.floor(t * 12), top = o.dim ? 0 : TOP - 1;
     g.save(); g.beginPath(); g.rect(x0, top, L.W * TILE, BOT - top); g.clip();
     L.full.forEach((f, c) => { const n = L.ground.cols[c].length; if (f > 0 || n >= 9) { const x = x0 + c * TILE, hot = f > 0 && Math.floor(t * (4 + f * 2)) % 2; g.fillStyle = f > 0 ? '#e02838' : '#e08038'; for (let y = top; y < BOT; y++) for (let i = (y % 2) + (hot ? 0 : 0); i < TILE; i += hot ? 1 : 2) g.fillRect(x + i, y, 1, 1); } });
+    if (this.magia > 0.03) { // la magia: cielo de estrellas que suben despacio por el pozo
+      g.globalAlpha = Math.ceil(this.magia * 4) / 4 * 0.6; g.fillStyle = '#40207c'; g.fillRect(x0, top, L.W * TILE, BOT - top); g.globalAlpha = 1; const wd = L.W * TILE, ht = BOT - top;
+      for (let i = 0; i < 46 * this.magia; i++) { const y = BOT - ((t * (9 + (i % 5) * 7) + i * 53) % ht), x = x0 + ((i * 71) % wd) + I(Math.sin(t + i) * 3), z = i % 7 === 0 ? 2 : 1; if (Math.sin(t * 4 + i * 1.9) < -0.5) continue; g.fillStyle = i % 3 ? '#ffe890' : i % 2 ? '#ffffff' : '#ff98e0'; g.fillRect(x, I(y), z, z); if (z > 1) { g.fillRect(x - 2, I(y), 6, 1); g.fillRect(x, I(y) - 2, 1, 6); } }
+    }
+    this.estelas = this.estelas.filter((q) => { q.t += dt60; if (q.t > 0.9) return false; const x = x0 + q.c * TILE, a = 1 - q.t / 0.9; for (let y = top; y < BOT; y += 2) { const w2 = I(9 * a + Math.sin(y * 0.4 + t * 30) * 2); if (w2 < 1 || ((y >> 1) + tick) % 4 === 0 && a < 0.6) continue; g.fillStyle = a > 0.75 ? '#ffffff' : a > 0.5 ? '#ffe070' : a > 0.25 ? '#ff9040' : '#a8a0b8'; g.fillRect(x + 10 - w2, y, w2 * 2, 2); } return true; });
     if (L.rush > 0) for (let i = 0; i < 16; i++) { g.fillStyle = i % 3 ? '#ffd080' : '#ffffff'; g.fillRect(x0 + ((i * 47) % (L.W * TILE)), top + ((t * 420 + i * 61) % (BOT - top)), 1, 16); }
     // chorros
     for (const R of L.rafts) for (let c = 0; c < L.W; c++) {
       const i = R.cols[c].findIndex((b) => b.foam); if (i < 0 || R.v < 0) continue;
-      const x = x0 + c * TILE + 10, y = I(BOT - (R.y + R.off[c] + i) * TILE), n = Math.min(BOT - y, I(14 + R.v * 7));
-      for (let j = 0; j < n; j += 2) { const k = j / n, w = I(8 - k * 4) + (((j >> 1) + tick) % 3 === 0 ? 1 : 0); if (k > 0.6 && ((j >> 1) + tick) % 2) continue; g.fillStyle = k < 0.25 ? '#ffffff' : k < 0.55 ? '#a8f0ff' : '#40a8e0'; g.fillRect(x - w, y + j, w * 2, 2); if (k < 0.5) { g.fillStyle = '#ffffff'; g.fillRect(x - 2, y + j, 4, 2); } }
+      const x = x0 + c * TILE + 10, y = I(BOT - (R.y + R.off[c] + i) * TILE), n = Math.min(BOT - y, I(14 + R.v * (R.fly ? 14 : 7))), F = R.fly ? ['#ffffff', '#ffe070', '#ff80c8'] : ['#ffffff', '#a8f0ff', '#40a8e0'];
+      for (let j = 0; j < n; j += 2) { const k = j / n, w = I(8 - k * 4) + (((j >> 1) + tick) % 3 === 0 ? 1 : 0); if (k > 0.6 && ((j >> 1) + tick) % 2) continue; g.fillStyle = F[k < 0.25 ? 0 : k < 0.55 ? 1 : 2]; g.fillRect(x - w, y + j, w * 2, 2); if (k < 0.5) { g.fillStyle = '#ffffff'; g.fillRect(x - 2, y + j, 4, 2); } }
     }
-    const put = (b, r, mood) => { let x = x0 + (b.c + b.dx) * TILE; const y = BOT - (r + 1 + b.dy) * TILE; if (b.foam > 0 && b.foam < 0.6) x += (tick % 2) * 2 - 1; g.drawImage(tile(b.foam > 0 ? 'foam' : b.special || b.kind, b.foam > 0 ? 0 : mood), I(x), I(y)); if (b.special && tick % 6 < 3) frame(g, I(x), I(y), '#ffffff'); if (b.ice > 0) g.drawImage(FROST, I(x) + (b.ice < 1 ? (tick % 2) * 2 - 1 : 0), I(y)); };
+    const put = (b, r, mood) => { let x = x0 + (b.c + b.dx) * TILE; const y = BOT - (r + 1 + b.dy) * TILE; if (b.foam > 0 && b.foam < 0.6) x += (tick % 2) * 2 - 1; g.drawImage(tile(b.foam > 0 ? 'foam' : b.special || b.kind, b.foam > 0 ? 0 : mood), I(x), I(y)); if (b.special && !(b.foam > 0)) { const arm = b.armed > L.t; if (arm) { frame(g, I(x), I(y), tick % 2 ? '#ffffff' : '#ff5030', 1); for (let i = 0; i < 5; i++) { g.fillStyle = ORO[(i + tick) % 3]; g.fillRect(I(x) + 9 + ((i * 7 + tick * 3) % 9) - 4, I(y) + 17 + ((i * 5 + tick) % 6), 2, 2); } } else if (tick % 8 < 4) frame(g, I(x), I(y), '#ffffff'); } if (b.ice > 0) g.drawImage(FROST, I(x) + (b.ice < 1 ? (tick % 2) * 2 - 1 : 0), I(y)); };
     const wink = (b) => ((t + b.id * 0.73) % 4.3 < 0.13 ? 1 : 0);
     L.ground.cols.forEach((l, c) => l.forEach((b, i) => put(b, i, L.full[c] > 0 || l.length >= 10 ? 2 : wink(b)))); for (const b of L.loose) put(b, b.y, wink(b));
     for (const R of L.rafts) R.cols.forEach((l, c) => l.forEach((b, i) => put(b, R.y + R.off[c] + i, R.v > 0 ? 3 : 0)));
@@ -166,7 +193,8 @@ export class Scene {
     if (o.cursor) frame(g, x0 + o.cursor.c * TILE, I(BOT - (o.cursor.y + 1) * TILE), '#ffffff', 1);
   }
 }
-const dt60 = 1 / 60, NAMES = { calma: 'Calma', brio: 'Brío', marea: 'Marea' }, o2 = (k) => NAMES[k];
+const dt60 = 1 / 60, ORO = ['#ffffff', '#ffe070', '#ffb030'], LLENO = ['#8048d8', '#d048b8', '#ff7868', '#ffc838'], ARCO = ['#ff6888', '#ffa048', '#ffe858', '#80f080', '#60d0ff', '#b080ff'];
+const STAR = ['#706088', '#ffe040'].map((c, i) => bake(15, 15, (g) => { g.translate(7.5, 7.8); g.beginPath(); for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2 - Math.PI / 2, q = k % 2 ? 3 : 6.6; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.closePath(); g.fillStyle = c; g.fill(); g.fillStyle = i ? '#fffff0' : '#a898c0'; g.fillRect(-2, -3, 2, 2); }, DARK));
 function frame(g, x, y, c, o = 0) { const n = TILE + o * 2; x -= o; y -= o; g.fillStyle = c; for (const [a, b, w, h] of [[0, 0, 7, 2], [0, 0, 2, 7], [n - 7, 0, 7, 2], [n - 2, 0, 2, 7], [0, n - 2, 7, 2], [0, n - 7, 2, 7], [n - 7, n - 2, 7, 2], [n - 2, n - 7, 2, 7]]) g.fillRect(x + a, y + b, w, h); }
 const [SHADE, sg] = canvas(TW, TH); sg.fillStyle = DARK; for (let y = 0; y < TH; y++) for (let x = y % 2; x < TW; x += 2) sg.fillRect(x, y, 1, 1);
 const FROST = (() => { const [c, g] = canvas(TILE, TILE); g.globalAlpha = 0.55; g.fillStyle = '#b8f0ff'; g.fillRect(1, 1, 18, 18); g.globalAlpha = 1; g.fillStyle = '#ffffff'; for (const [x, y, w, h] of [[1, 1, 18, 1], [1, 1, 1, 18], [4, 4, 5, 1], [4, 4, 1, 5], [12, 14, 3, 1], [14, 12, 1, 3]]) g.fillRect(x, y, w, h); g.fillStyle = '#3890d0'; g.fillRect(1, 18, 18, 1); g.fillRect(18, 1, 1, 18); return c; })();
