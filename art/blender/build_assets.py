@@ -550,7 +550,6 @@ def build_frutiderrumbe():
     reset()
     bone, dark = mat("Bone", "#fff4dc"), mat("Hollow", "#2b1524")
     shade, wilt = mat("BoneShade", "#e2cfae"), mat("Wilt", "#8c7a3f")
-    glow = mat("Glow", "#ff5d7f")
 
     skel = empty("Skel")
     sq = empty("SkelSquash", skel)
@@ -559,7 +558,6 @@ def build_frutiderrumbe():
     lathe("Skull", skull, bone, sq, seg=28).location.z = LIFT
     for sx in (-1, 1):
         ball(f"Socket{sx}", 1, (0.082 * sx, -0.222, LIFT + 0.335), dark, sq, scale=(0.052, 0.028, 0.06), rot=(0, 0.18 * sx, 0.33 * sx))
-        ball(f"Pupil{sx}", 0.013, (0.08 * sx, -0.25, LIFT + 0.335), glow, sq, seg=8, rings=6)
         ball(f"Nose{sx}", 1, (0.011 * sx, -0.252, LIFT + 0.27), dark, sq, scale=(0.009, 0.008, 0.017), seg=8, rings=6, rot=(0, -0.4 * sx, 0))
     for i in range(6):  # dientes de arriba
         a = (i - 2.5) * 0.17

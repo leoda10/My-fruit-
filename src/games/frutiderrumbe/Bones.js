@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 // [qué piezas van juntas, cuándo se sueltan (s)]; lo demás va hueso por hueso
 const GROUPS = [
-  ['skull', /^(Skull|Socket|Pupil|Nose|Pit|Tooth\d)/, 0.95],
+  ['skull', /^(Skull|Socket|Nose|Pit|Tooth\d)/, 0.95],
   ['jaw', /^(JawBone|ToothB)/, 0.72],
   ['legL', /^(KneeL|LegBoneL)$/, 0.5],
   ['legR', /^(KneeR|LegBoneR)$/, 0.56],

@@ -193,6 +193,6 @@ export class Berry {
 /** Contorno de los huesos (una sola vez, el esqueleto se reutiliza). */
 export function outlineSkeleton(skel) {
   const list = [];
-  skel.traverse((o) => { if (o.isMesh && !/^(Socket|Pupil|Nose|Pit)/.test(o.name)) list.push(o); });
+  skel.traverse((o) => { if (o.isMesh && !/^(Socket|Nose|Pit)/.test(o.name)) list.push(o); });
   addOutlines(list, { width: 0.005, color: 0x3a1a2a });
 }
