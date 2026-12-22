@@ -204,7 +204,7 @@ function title() {
 function goLibrary() { if (shelf.door < 0.5) fx('door'); idleAt(save.book); if (!shelf.sal) shelf.pon(save.book); play('biblioteca'); open(library); }
 shelf.elegido = (id) => { if (save.book !== id) { save.book = id; store(); } preload(id); const W = WORLDS[id]; say(`${W.name}, de ${W.by}`); };
 function gira(d) { if (shelf.sal < 1) return; shelf.mueve(d); fx('pull'); }
-function openBook() { if (shelf.open(goBook)) { save.book = shelf.sel; store(); fx('open'); } }
+function openBook() { shelf.open(goBook, () => { save.book = shelf.sel; store(); fx('open'); }); }
 /** Flecha dorada a un lado del corro. */
 function flecha(g, x, y, d, on) { panel(g, x, y, 22, 34, on ? 'red' : 'gold'); const X = x + 11 + d * 5 + (on ? 0 : Math.round(Math.sin(scene.t * 5)) * d); for (let i = 0; i < 11; i++) { const h = Math.ceil((i + 1) * 0.95) * 2; g.fillStyle = DARK; g.fillRect(X - d * i - (d > 0 ? 1 : 0), y + 17 - h / 2 - 1, 2, h + 2); } for (let i = 1; i < 10; i++) { const h = Math.ceil(i * 0.95) * 2; g.fillStyle = '#fffff0'; g.fillRect(X - d * i, y + 17 - h / 2, 1, h); } }
 function library() {

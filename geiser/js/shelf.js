@@ -98,16 +98,17 @@ export class Shelf {
   /** El libro que está delante, o al que va el corro. */
   get sel() { return BOOKS[mod(this.meta)]; }
   /** Pone un libro delante, sin girar. Con ya, además con el corro ya fuera y las puertas abiertas. */
-  pon(id, ya = false) { this.giro = this.meta = BOOKS.indexOf(id); this.v = 0; this.opening = null; if (ya) { this.door = 1; this.sal = SAL; this.o = 1; this.fijo = id; this.quieto = 1; this.tapa(id); } }
-  mueve(d) { if (!this.opening) this.meta = Math.round(this.meta) + d; }
+  pon(id, ya = false) { this.espera = null; this.giro = this.meta = BOOKS.indexOf(id); this.v = 0; this.opening = null; if (ya) { this.door = 1; this.sal = SAL; this.o = 1; this.fijo = id; this.quieto = 1; this.tapa(id); } }
+  mueve(d) { this.espera = null; if (!this.opening) this.meta = Math.round(this.meta) + d; }
   /** Arrastrar el corro: dx en píxeles de consola. */
-  arrastra(dx) { if (this.opening) return; if (!this.mano) { this.mano = true; this.v = 0; } this.giro -= dx / 74; this.v = -dx / 74; }
+  arrastra(dx) { this.espera = null; if (this.opening) return; if (!this.mano) { this.mano = true; this.v = 0; } this.giro -= dx / 74; this.v = -dx / 74; }
   suelta() { if (!this.mano) return; this.mano = false; this.meta = Math.round(this.giro + clamp(this.v * 7, -1.2, 1.2)); this.v = 0; }
-  open(then) { if (this.listo && !this.opening) { this.giro = this.meta; this.opening = then; return true; } return false; }
+  open(then, empieza) { if (this.opening) return; if (!this.listo) { this.espera = [then, empieza]; return; } this.espera = null; this.giro = this.meta; this.opening = then; empieza?.(); }
   get listo() { return this.sal >= SAL && !this.mano && Math.abs(this.giro - this.meta) < 0.12; }
   update(dt, door) {
     this.t += dt; if (door || this.sal < 0.4) this.door = clamp(this.door + (door ? dt / 1.7 : -dt / 1.1)); this.sal = clamp(this.sal + (door ? (this.door > 0.72 ? dt : 0) : -dt * 1.5), 0, SAL);
     if (this.mano) this.meta = this.giro; else { this.v += ((this.meta - this.giro) * 110 - this.v * 17) * dt; this.giro += this.v * dt; if (still) this.giro = this.meta; }
+    if (this.espera && this.listo) this.open(...this.espera);
     if (this.opening) { this.o += dt / 1.05; if (this.o >= 1) { const f = this.opening; this.opening = null; this.o = 1; f(); } } else this.o = Math.max(0, this.o - dt * 1.8);
     this.quieto = this.listo ? this.quieto + dt : 0; if (this.quieto > 0.3 && this.fijo !== this.sel) { this.fijo = this.sel; this.elegido?.(this.sel); } if (!this.sal) this.fijo = null;
     if (this.ready && (this.pausa = (this.pausa || 0) - dt) < 0) { this.pausa = 0.14; [0, 1, -1, 2, -2, 3, -3, 4].some((d) => this.tapa(BOOKS[mod(Math.round(this.meta) + d)])); }
